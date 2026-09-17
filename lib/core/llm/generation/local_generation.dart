@@ -72,8 +72,14 @@ typedef ChatSessionFactory = Future<ChatSession> Function();
 /// 端侧交付实现（llama.cpp 会话）。
 ///
 /// 职责：① 把服务装配好的上下文「清空 + 全量重放」到 [ChatSession]
-/// （见 [_syncSession]）；② think 剥离；③ `context full` 抛类型化信号
-/// （自愈编排在服务层）。
+/// （见 [_syncSession]）；② think **分段**——思考段与正文段都上抛（[ChatDelta]），
+/// 由展示层分区标注；③ `context full` 抛类型化信号（自愈编排在服务层）。
+///
+/// ⚠️ **思考段只用于展示，永不参与重放**：下一轮重放走的是业务侧
+/// `ChatMessage.content`（正文），思考留在 `ChatMessage.thinking` 里不喂回模型。
+/// 若把它也喂回去，上下文 token 会随对话翻倍（思考通常比正文长数倍），
+/// 在 prefill 约 180 tok/s 的端侧直接放大首字延迟，且模型会模仿自己的思考
+/// 过程越滚越乱。
 ///
 /// **为何每轮重放而非增量补差**：`EngineChat` 收尾会把回复（含 think 原文）自动
 /// 登记进自己的列表，增量喂法会有两份必然漂移的列表，只能靠游标 + 位置型补丁
@@ -98,11 +104,68 @@ class LocalGeneration implements ChatGeneration {
   @override
   Future<void> ensureReady() async {
     if (_session != null) return;
-    _session = await _createSession();
+    final session = await _createSession();
+    _session = session;
+    // 就绪即预热：把首次 decode 的一次性开销从用户第一问前移（见 [_warmup]）。
+    await _warmup(session);
   }
 
+  /// 首轮预热：就绪后立刻跑一次极小推理
+  /// （最短 prompt + [AppConstants.localWarmupTokens] 个 token）。
+  ///
+  /// **为什么需要**：Metal 后端在**首次 decode 时**才按需编译各算子的 pipeline
+  /// （日志里那串 `ggml_metal_library_compile_pipeline`），并完成计算图构建与
+  /// 内存池首配。预热把这批一次性开销从用户第一问移走。
+  ///
+  /// **实测边界（2026-09-17，M1 Pro / Bonsai-27B-Q1_0）**：预热耗时仅 **0.5s**
+  /// （含 25 个 kernel 编译）——首次编译**不是**「首字延迟」的主体，此前把
+  /// 「首字 9.7s」归因于它是错的。真正的主体是 **prefill**：与上下文长度成
+  /// 正比（1856 token ≈ 10s），从 `本轮生成` 的「首token」字段可读出。prefill
+  /// 无法靠预热消除（要多喂一遍真实长度的 prompt，纯亏）。
+  ///
+  /// 因此预热只有两个作用：① 覆盖 decode 形状的编译；② **自检**——它 0.5s
+  /// 就出 token，反证「零输出」属模型行为而非加载/编译问题。
+  ///
+  /// **为什么 1 个 token**：只需触发一次 decode；不加长以覆盖 prefill 变体的
+  /// 理由见 [AppConstants.localWarmupTokens]。
+  ///
+  /// 不走 [_syncSession]（与装配结果、判重窗口无关），结束后 clear 复位；
+  /// 失败只 warn：预热是加速手段，不是就绪前提——真实故障应在首轮如实暴露，
+  /// 不该被这里吞成「就绪失败」。
+  Future<void> _warmup(ChatSession session) async {
+    final clock = Stopwatch()..start();
+    int? firstTokenMs;
+    var tokens = 0;
+    try {
+      session.clear();
+      session.addSystem(_warmupSystem);
+      session.addUser(_warmupUser);
+      await for (final _
+          in session.generate(maxTokens: AppConstants.localWarmupTokens)) {
+        firstTokenMs ??= clock.elapsedMilliseconds;
+        tokens++;
+      }
+      AppLogger.info('LocalGeneration',
+          '首轮预热完成: 首 token ${firstTokenMs == null ? '未出字' : _sec(firstTokenMs.toDouble())}'
+          ' · $tokens token · 共 ${_sec(clock.elapsedMilliseconds.toDouble())}'
+          '（首次编译 / 分配开销已前移）');
+      if (tokens == 0) {
+        AppLogger.warn('LocalGeneration',
+            '预热零 token：模型在该 prompt 下即收口，首轮若同样空输出属模型/引导问题，与加载开销无关');
+      }
+    } catch (e) {
+      AppLogger.warn('LocalGeneration', '首轮预热失败（不影响就绪）: $e');
+    } finally {
+      session.clear();
+    }
+  }
+
+  /// 预热用的固定极短 prompt（内容无关紧要，只为驱动一次 prefill + decode）。
+  static const String _warmupSystem = '你是 AI 助手。';
+  static const String _warmupUser = '你好';
+
   @override
-  Stream<String> deliver(
+  Stream<ChatDelta> deliver(
     AssembledContext assembled, {
     required String systemPrompt,
     bool nudgeTail = true,
@@ -110,52 +173,71 @@ class LocalGeneration implements ChatGeneration {
     final session = _session;
     if (session == null) {
       AppLogger.warn('LocalGeneration', '引擎未就绪');
-      yield kLlmNotReadyReply;
+      yield ChatDelta.body(kLlmNotReadyReply);
       return;
     }
 
     _syncSession(session, assembled,
         systemPrompt: systemPrompt, nudgeTail: nudgeTail);
 
-    // think 剥离流式输出（状态机在 [ThinkStreamFilter]，本方法只做编排）
+    _replayTrace(assembled, systemPrompt);
+
+    // think 分段（状态机在 [ThinkStreamFilter]，本方法只做编排）：思考段与正文
+    // 段都上抛，由展示层分区标注——思考是「模型到底吐了什么」的唯一现场证据。
     final filter = ThinkStreamFilter();
     final clock = Stopwatch()..start();
+    // 首 token = 原始 token（含 think 标记）到达时刻 ≈ prefill + 编译 + 首个 decode；
+    // 首字 = 首个**正文段**时刻。两者之差即思考段耗掉的时间——必须分开记，
+    // 否则「半天不出字」无法判定是 prefill 慢还是思考太久（曾据此误判过一次）。
+    int? firstTokenMs;
     int? firstVisibleMs;
-    var yieldedAnything = false;
-    var visibleChars = 0;
+    var bodyChars = 0;
+    // 实际生成的原始 token 数（含 think 段与所有标记）：判定「是否触顶」的唯一
+    // 依据。只看「think 未闭合」会把两种截然不同的收尾混为一谈——上限吃满，
+    // 与模型自己吐出 EOG（生成极少 token 就停），前者是额度问题，后者是模型问题。
+    var rawTokens = 0;
+
+    // 统一记账出口：正文段记首字延迟与正文量，思考段只观测放行。
+    // 不用 `yield*` 委托——按项目红线，async* 里一律走显式循环。
+    ChatDelta track(ChatDelta d) {
+      if (!d.isThink) {
+        firstVisibleMs ??= clock.elapsedMilliseconds;
+        bodyChars += d.text.length;
+      }
+      return d;
+    }
+
     try {
       await for (final token
           in session.generate(maxTokens: AppConstants.localMaxTokens)) {
-        final out = filter.push(token);
-        if (out != null) {
-          // 首字延迟 = prefill + 思考段耗时之和，是「半天不出字」的直接指标
-          firstVisibleMs ??= clock.elapsedMilliseconds;
-          yieldedAnything = true;
-          visibleChars += out.length;
-          yield out;
+        rawTokens++;
+        firstTokenMs ??= clock.elapsedMilliseconds;
+        for (final d in filter.push(token)) {
+          yield track(d);
         }
       }
-      final tail = filter.flush();
-      if (tail != null) {
-        firstVisibleMs ??= clock.elapsedMilliseconds;
-        yieldedAnything = true;
-        visibleChars += tail.length;
-        yield tail;
+      for (final d in filter.flush()) {
+        yield track(d);
       }
       AppLogger.info('LocalGeneration',
-          _generationTrace(filter, visibleChars, firstVisibleMs, clock));
-      // 思考未闭合却有思考内容 → 整轮都被生成上限截断在思考段里，兜底路径
-      // 会把思考残段当正文发出（用户侧表现为「答非所问」）。
+          _generationTrace(filter, bodyChars, rawTokens, firstTokenMs,
+              firstVisibleMs, clock));
+      // 思考未闭合即结束：残段已归入思考区展示（正文区为空是**如实**的）。
+      // **归因必须靠 rawTokens 区分**，两种成因的处置方向相反：
+      //  · 触顶（rawTokens ≥ 上限）→ 额度真的被吃满，属参数问题；
+      //  · 远未触顶 → 模型自己吐了 EOG，属模型 / 引导问题，加额度无用。
       if (filter.thinkChars > 0 && !filter.passedThink) {
+        final hitCap = rawTokens >= AppConstants.localMaxTokens;
         AppLogger.warn('LocalGeneration',
-            '思考段未闭合即结束（${filter.thinkChars} 字被当正文兜底），'
-            '疑似生成上限被思考吃满');
+            '思考段未闭合即结束（${filter.thinkChars} 字归入思考区）: '
+            '${hitCap ? '生成 $rawTokens token 已触上限，思考吃满额度' : '仅生成 $rawTokens token 即收口，属模型提前吐 EOG，与额度无关'}');
       }
-      // 空输出收口：生成「正常结束」但整轮无任何可见正文（典型：生成上限
-      // 全部耗在未闭合的思考段里）。静默空气泡无日志无提示，必须兜底。
-      if (!yieldedAnything) {
-        AppLogger.warn('LocalGeneration', '本轮生成结束但无可见正文，输出空回复兜底');
-        yield kLlmEmptyReply;
+      // 空正文收口：思考区可有内容，但正文段一个字都没有时静默比报错更伤体验。
+      if (bodyChars == 0) {
+        AppLogger.warn('LocalGeneration',
+            '本轮生成结束但无正文段（生成 $rawTokens token / 上限 ${AppConstants.localMaxTokens}，'
+            '思考 ${filter.thinkChars} 字），输出空回复兜底');
+        yield ChatDelta.body(kLlmEmptyReply);
       }
     } catch (e) {
       // context full = 真实上下文先于估算撑爆 → 交服务强制收缩自愈
@@ -164,7 +246,7 @@ class LocalGeneration implements ChatGeneration {
         throw const LlmContextOverflowException();
       }
       AppLogger.error('LocalGeneration', '生成回复失败', e);
-      yield kLlmFailureReply;
+      yield ChatDelta.body(kLlmFailureReply);
     }
   }
 
@@ -191,31 +273,76 @@ class LocalGeneration implements ChatGeneration {
     _session = null;
   }
 
-  /// 生成诊断行：四个指标合看即可定位「出字慢 / 被截断」的归属。
+  /// 生成诊断行：五个指标合看即可定位「出字慢 / 被截断」的归属。
   ///
-  /// - **首字延迟**：prefill 与思考段耗时之和，是「等半天没反应」的直接指标；
-  /// - **think 字数 + 是否闭合**：额度被思考侵占的程度，未闭合 = 已被截断；
+  /// - **首 token**：prefill（+ 首次编译）耗时——上下文越长越慢，与模型大小成正比；
+  /// - **首字**：首 token + 思考段耗时，是「等半天没反应」的直接观感值；
+  /// - **token 数 / 上限**：实际生成了多少。**与上限的比值是「触顶 vs 提前收口」
+  ///   的分水岭**——贴着上限 = 额度问题；个位数 = 模型自己吐 EOG，加额度无用；
+  /// - **think 字数 + 是否闭合**：额度被思考侵占的程度（字数已改为**上抛的
+  ///   思考段字符数**，不含 `<think>` 标签本身）；
   /// - **正文字数**：用户实际得到的量；
   /// - **总耗时**。
+  ///
+  /// **首 token 与首字必须分开**：前者主要归因于上下文规模（可优化），后者主要
+  /// 归因于模型行为（思考停不下来 / 直接收口），两者混在一个数字里无法定责。
   static String _generationTrace(
     ThinkStreamFilter filter,
-    int visibleChars,
+    int bodyChars,
+    int rawTokens,
+    int? firstTokenMs,
     int? firstVisibleMs,
     Stopwatch clock,
   ) {
-    final first =
-        firstVisibleMs == null ? '未出字' : _sec(firstVisibleMs.toDouble());
-    return '本轮生成: 首字 $first'
+    return '本轮生成: 首token ${_ms(firstTokenMs)}'
+        ' · 首字 ${_ms(firstVisibleMs)}'
         ' · think ${filter.thinkChars} 字(${filter.passedThink ? '闭合' : '未闭合'})'
-        ' / 正文 $visibleChars 字'
+        ' / 正文 $bodyChars 字'
         ' · 共 ${_sec(clock.elapsedMilliseconds.toDouble())}'
-        '（上限 ${AppConstants.localMaxTokens} token）';
+        ' · $rawTokens/${AppConstants.localMaxTokens} token';
   }
+
+  /// 重放形状诊断行：装配结果的「结构指纹」，用于判断「上下文是不是不对」。
+  ///
+  /// 只回答三个问题，不做内容转储（日志不落用户对话原文）：
+  /// ① 人设是否注入、长度是否正常；② 消息条数与角色计数（连续同角色 / 缺角色
+  /// 一眼可见）；③ 首尾两条的角色与内容指纹（首条应为 user；首条是 ai 说明
+  /// 新会话欢迎语被一并重放，尾条须是本轮提问）。
+  void _replayTrace(AssembledContext assembled, String systemPrompt) {
+    final messages = assembled.messages;
+    var users = 0;
+    for (final m in messages) {
+      if (m.role == MessageRole.user) users++;
+    }
+    final first = messages.isEmpty ? null : messages.first;
+    final last = messages.isEmpty ? null : messages.last;
+    final card = assembled.summaryCard;
+    AppLogger.info('LocalGeneration',
+        '重放形状: 人设 ${systemPrompt.length} 字'
+        ' · 摘要 ${card == null ? '无' : '${card.length}字'}'
+        ' · 消息 ${messages.length} 条（user $users / ai ${messages.length - users}）'
+        ' · 首 ${_fingerprint(first)} · 尾 ${_fingerprint(last)}');
+  }
+
+  /// 条目指纹：`角色(round):前 12 字`，空内容显式标出（空条目会被跳过）。
+  static String _fingerprint(ChatMessage? m) {
+    if (m == null) return '—';
+    final role = m.role == MessageRole.user ? 'user' : 'ai';
+    if (m.content.isEmpty) return '$role(r${m.round}):空';
+    final head = m.content.length <= 12 ? m.content : m.content.substring(0, 12);
+    return '$role(r${m.round}):「$head…」';
+  }
+
+  static String _ms(int? ms) =>
+      ms == null ? '未出字' : _sec(ms.toDouble());
 
   static String _sec(double ms) => '${(ms / 1000).toStringAsFixed(1)}s';
 
   /// 无状态重放：清空消息列表，再按「人设 → 摘要卡 → 装配结果」全量重建，
   /// 使引擎内列表恒等于本轮装配结果。本类与 SDK 之间唯一的会话同步点。
+  ///
+  /// **只写 `msg.content`**：`msg.thinking` 是展示层数据，绝不进会话（见
+  /// 类文档的思考不参与重放约束）。
   ///
   /// [nudgeTail] 为尾部用户消息的去重改写开关（上一问高度相似 → 提示换角度）。
   /// `isDuplicate` 有状态（会把问题记入滚动窗口），故同一轮交付内只允许施加

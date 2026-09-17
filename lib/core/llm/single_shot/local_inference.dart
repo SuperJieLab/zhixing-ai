@@ -17,12 +17,15 @@ import 'package:zhixing_ai/core/llm/single_shot/think_tag_stripper.dart';
 ///
 /// `StopMaxTokens` 结束原因打 warn 日志：正常回答走 EOS 不会触顶，触顶即
 /// 说明模型跑飞（如思考段收不住）或上限偏小，截断频率是调参的观测指标。
+///
+/// **仅生成数 > 1 才报**：`maxTokens = 1` 的截断只可能来自刻意探针（首轮
+/// 预热强制 1 token），它必然触顶却不含任何异常信息，报出来只会污染判读。
 Stream<String> eventsToText(Stream<GenerationEvent> events) async* {
   await for (final event in events) {
     if (event is TokenEvent) {
       yield event.text;
     } else if (event is DoneEvent) {
-      if (event.reason is StopMaxTokens) {
+      if (event.reason is StopMaxTokens && event.generatedCount > 1) {
         AppLogger.warn('LocalInference',
             '生成触及 maxTokens 上限被截断（${event.generatedCount} token，'
             '正常回答应走 EOS 结束）');

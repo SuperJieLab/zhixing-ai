@@ -76,17 +76,15 @@ class Conversation {
   // 私有
   // ================================================================
 
+  /// 消息列表解码（逐条交给 [ChatMessage.fromJson]，编解码同处一文件不漂移）。
+  ///
+  /// `thinking` 是后加字段：缺失即回落空串（字段引入前落库的老数据、以及
+  /// 空思考段不落库的新数据都走这条），故**无需 DB 版本迁移**。
   static List<ChatMessage> _parseMessages(String? json) {
     if (json == null || json.isEmpty) return [];
     final list = jsonDecode(json) as List;
     return list
-        .map((e) => ChatMessage(
-              role: MessageRole.values.firstWhere(
-                (r) => r.name == (e['role'] as String),
-              ),
-              content: e['content'] as String,
-              round: e['round'] as int,
-            ))
+        .map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
         .toList();
   }
 }

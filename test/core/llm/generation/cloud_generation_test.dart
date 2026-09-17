@@ -21,7 +21,8 @@ import 'package:zhixing_ai/core/llm/generation/cloud_generation.dart';
 //   G. 请求体：system 人设（业务原样透传，含业务注入的目标段）+ model + Bearer 头；
 //   H. 摘要卡作为第二条 system 紧随人设；
 //   I. HTTP 非 200（401）→ 流上抛错且含状态码；
-//   J. 无 delta.content 的帧（role/finish_reason）被跳过。
+//   J. 无 delta.content 的帧（role/finish_reason）被跳过；
+//   L. 思考段（ChatMessage.thinking）不进请求体。
 //
 // **装配相关用例**（预算内全量携带、小预算装窗 + 摘要器）已随状态外置迁至
 // `test/core/llm/context_assembly_test.dart` 与 `cloud_context_policy_test.dart`，
@@ -133,9 +134,9 @@ CloudGeneration _delivery(String baseUrl, {Duration? frameTimeout}) =>
       frameTimeout: frameTimeout ?? const Duration(seconds: 10),
     );
 
-/// 收流为列表（交付层的取回段没有本地那层 think 处理，云端不剥 think）。
+/// 收流为列表（云端不做思考分段，全部按正文上抛，故只取 text 即可）。
 Future<List<String>> _collect(CloudGeneration d, AssembledContext ctx) =>
-    d.deliver(ctx, systemPrompt: _systemPrompt).toList();
+    d.deliver(ctx, systemPrompt: _systemPrompt).map((e) => e.text).toList();
 
 void main() {
   /// 回显服务端收到的 messages（跳过 system，role:content| 逐帧），供窗口断言。
@@ -197,7 +198,7 @@ void main() {
     await for (final d
         in delivery.deliver(_assembled([_user('慢一点', 1)]),
             systemPrompt: _systemPrompt)) {
-      received.add(d);
+      received.add(d.text);
       if (received.length == 1) delivery.stop(); // 收到首帧后立刻中止
     }
     delivery.dispose();
@@ -228,7 +229,7 @@ void main() {
       await for (final d
           in delivery.deliver(_assembled([_user('超时', 1)]),
               systemPrompt: _systemPrompt)) {
-        received.add(d);
+        received.add(d.text);
       }
     } on TimeoutException catch (e) {
       caught = e; // 帧间空闲超时 → TimeoutException
@@ -317,6 +318,7 @@ void main() {
 
     final received = await delivery
         .deliver(_assembled([_user('近况', 1)]), systemPrompt: goalsPrompt)
+        .map((d) => d.text)
         .toList();
     delivery.dispose();
     await s.close();
@@ -415,5 +417,22 @@ void main() {
     // 不应抛异常，也不产生任何可观察行为
     delivery.prime(_assembled([_user('q', 1)]), systemPrompt: _systemPrompt);
     expect(delivery.isReady, isTrue);
+  });
+
+  // ── 测试 L：思考段不进请求体（只展示，不参与上下文） ──
+  test('L. 思考段不进请求体', () async {
+    final s = await _startMock(echoMessages);
+    final delivery = _delivery(s.baseUrl);
+
+    final history = [
+      _ai('旧回答', 1).withThinking('内部推理：先回忆用户目标，再决定……'),
+      _user('问题2', 2),
+    ];
+    final received = await _collect(delivery, _assembled(history));
+    delivery.dispose();
+    await s.close();
+
+    // 正文照发，思考一个字都不该出现在请求里
+    expect(received, ['assistant:旧回答|', 'user:问题2|']);
   });
 }

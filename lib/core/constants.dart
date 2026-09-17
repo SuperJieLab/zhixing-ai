@@ -26,6 +26,18 @@ class AppConstants {
   /// 占比由 `LocalGeneration` 的日志观测（思考字数 / 正文字数 / 首字延迟）。
   static const int localMaxTokens = 2048;
 
+  /// 首轮预热生成的 token 数
+  ///
+  /// 端侧引擎就绪后立刻跑一次「最短 prompt + 本值个 token」的极小推理，
+  /// 把 **decode 路径的首次开销**（Metal 着色器编译、计算图构建、内存池首配）
+  /// 从用户第一问前移（见 `LocalGeneration._warmup`）。
+  ///
+  /// **取 1 足够，且不要为「覆盖 prefill 形状」而加长**：Metal 的 pipeline 按
+  /// 形状分变体（batch 1 与 batch 512 是两批 kernel），加长 prompt 能再省掉
+  /// 首轮那批编译——但实测该批编译仅 **0.5s 量级**（M1 Pro / 27B Q1_0），
+  /// 而多喂 512+ token 的 prefill 要多花数秒，得不偿失。
+  static const int localWarmupTokens = 1;
+
   /// 端侧输入安全余量：chat template 包装开销 + token 估算误差
   static const int localContextMargin = 384;
 

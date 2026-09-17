@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:zhixing_ai/core/data/models/chat_models.dart';
 import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/features/chat/widgets/markdown_message_view.dart';
+import 'package:zhixing_ai/features/chat/widgets/thinking_panel.dart';
 
 /// 聊天气泡组件
 ///
@@ -118,14 +119,26 @@ class ChatBubble extends StatelessWidget {
               ),
 
               child: _isAI
-                  ? MarkdownMessageView(
-                      content: message.content,
-                      isComplete: !isStreaming,
-                      baseStyle: const TextStyle(
-                        color: AppTheme.textPrimary,
-                        fontSize: 15,
-                        height: 1.5, // 行高 1.5 倍，增加可读性
-                      ),
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 思考段在正文之上分区展示：模型没吐正文时，这里是
+                        // 「它到底做了什么」的唯一线索。
+                        if (message.thinking.isNotEmpty)
+                          ThinkingPanel(
+                            text: message.thinking,
+                            isStreaming: isStreaming,
+                          ),
+                        MarkdownMessageView(
+                          content: message.content,
+                          isComplete: !isStreaming,
+                          baseStyle: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 15,
+                            height: 1.5, // 行高 1.5 倍，增加可读性
+                          ),
+                        ),
+                      ],
                     )
                   : Text(
                       message.content,

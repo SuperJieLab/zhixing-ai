@@ -169,8 +169,9 @@ class ChatProvider extends ChangeNotifier {
           content: '连接超时了，请重新发送你的问题。',
           round: _round,
         );
-      } else if (_messages[aiMessageIndex].content.isEmpty) {
-        // 完全无产出：降级 Mock。
+      } else if (_messages[aiMessageIndex].content.isEmpty &&
+          _messages[aiMessageIndex].thinking.isEmpty) {
+        // 完全无产出（正文与思考都空）：降级 Mock。
         AppLogger.warn('ChatProvider', '对话失败，降级为本地回复');
         _error = '连接失败，已使用本地回复';
         _messages[aiMessageIndex] = ChatMessage(
@@ -192,19 +193,26 @@ class ChatProvider extends ChangeNotifier {
 
   /// 统一消费流式回复，边收边写回 AI 消息。手动 [StreamSubscription]，
   /// 供 [stopGeneration] 中途取消。
-  Future<void> _consume(Stream<String> stream, int aiMessageIndex) {
+  ///
+  /// **思考段与正文段分轨累积**：思考进 [ChatMessage.thinking]（只展示），
+  /// 正文进 [ChatMessage.content]（唯一进模型上下文的那份）。两者绝不混写，
+  /// 否则思考会被下一轮重放回模型（见 `LocalGeneration` 类文档的约束）。
+  Future<void> _consume(Stream<ChatDelta> stream, int aiMessageIndex) {
     final completer = Completer<void>();
     _generationCompleter = completer;
 
-    final buffer = StringBuffer();
+    final body = StringBuffer();
+    final think = StringBuffer();
     _activeSubscription = stream.listen(
       (delta) {
-        buffer.write(delta);
-        _messages[aiMessageIndex] = ChatMessage(
-          role: MessageRole.ai,
-          content: buffer.toString(),
-          round: _round,
-        );
+        if (delta.isThink) {
+          think.write(delta.text);
+        } else {
+          body.write(delta.text);
+        }
+        _messages[aiMessageIndex] = _messages[aiMessageIndex]
+            .withContent(body.toString())
+            .withThinking(think.toString());
         _notify();
       },
       onError: (Object e) {
@@ -224,7 +232,7 @@ class ChatProvider extends ChangeNotifier {
   }
 
   Completer<void>? _generationCompleter;
-  StreamSubscription<String>? _activeSubscription;
+  StreamSubscription<ChatDelta>? _activeSubscription;
 
   /// 本实例是否已销毁（离开对话页 → Provider dispose）。
   bool _disposed = false;

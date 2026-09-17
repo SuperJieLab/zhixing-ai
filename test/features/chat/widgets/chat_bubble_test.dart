@@ -44,4 +44,43 @@ void main() {
     );
     expect(find.text('我想聊聊职业发展'), findsOneWidget);
   });
+
+  testWidgets('AI 气泡有思考段 → 正文上方渲染思考区块（默认收起）', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ChatBubble(
+            message: ChatMessage(
+              role: MessageRole.ai,
+              content: '正文答案',
+              round: 1,
+              thinking: '模型自述推理',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('思考过程 · 6 字'), findsOneWidget);
+    expect(find.text('模型自述推理'), findsNothing); // 非流式 → 收起
+    expect(find.textContaining('正文答案', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('无思考段 → 不渲染思考区块', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ChatBubble(
+            message: ChatMessage(
+              role: MessageRole.ai,
+              content: '正文答案',
+              round: 1,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.textContaining('思考过程'), findsNothing);
+  });
 }

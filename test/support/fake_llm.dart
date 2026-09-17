@@ -21,7 +21,14 @@ class FakeLlm implements Llm {
 
   /// 脚本化单轮回复流（入参：本轮历史）。缺省为空流（不产出任何 token）。
   /// 由 [FakeGateway.converse] 消费。
+  ///
+  /// **口径是正文**：业务测试绝大多数只关心「塞什么、拿到什么正文」，故这里
+  /// 用 `String` 写脚本，由 fake 统一包装成 [ChatDelta.body]。要断言思考段
+  /// 分段行为时改用 [onConverseDeltas]。
   Stream<String> Function(List<ChatMessage> history)? onConverse;
+
+  /// 分段脚本（优先于 [onConverse]）：需要驱动思考 / 正文分轨的用例用它。
+  Stream<ChatDelta> Function(List<ChatMessage> history)? onConverseDeltas;
 
   /// 每轮对话的入参快照（历史 / 人设 / 会话标识）。由 [FakeGateway.converse] 写入。
   final List<
@@ -92,14 +99,17 @@ class FakeGateway implements ModelGateway {
   FakeGateway({FakeLlm? llm}) : llm = llm ?? FakeLlm();
 
   @override
-  Stream<String> converse(
+  Stream<ChatDelta> converse(
     List<ChatMessage> history, {
     required String systemPrompt,
     String? sessionId,
   }) {
     llm.converseCalls.add(
         (history: history, systemPrompt: systemPrompt, sessionId: sessionId));
-    return llm.onConverse?.call(history) ?? const Stream.empty();
+    final deltas = llm.onConverseDeltas;
+    if (deltas != null) return deltas(history);
+    return llm.onConverse?.call(history).map(ChatDelta.body) ??
+        const Stream.empty();
   }
 
   @override

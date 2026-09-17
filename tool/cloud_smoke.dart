@@ -78,8 +78,8 @@ Future<void> main() async {
     _assembled('你好'),
     systemPrompt: _systemPrompt,
   )) {
-    received.add(d);
-    stdout.writeln('[delta] $d');
+    received.add(d.text);
+    stdout.writeln('[delta] ${d.text}');
   }
   delivery.dispose();
   await server.close(force: true);
@@ -106,8 +106,8 @@ Future<void> main() async {
       _assembled('慢一点'),
       systemPrompt: _systemPrompt,
     )) {
-      beforeStop.add(d);
-      stdout.writeln('[slow delta] $d');
+      beforeStop.add(d.text);
+      stdout.writeln('[slow delta] ${d.text}');
       if (beforeStop.length == 1) {
         slowDelivery.stop(); // 收到首帧后立即中止
       }

@@ -27,10 +27,14 @@ import 'package:zhixing_ai/core/logger.dart';
 /// 此注入 context 域。`ChatMode` 仍只在 [Llm] 唯一解析，本类经注入的
 /// [modeSource] 消费现值，不自读设置。
 ///
-/// 业务禁止 import `Llm` / `LlmService` / `core/context` 类型——公开类型
-/// 经下方 re-export 提供。
+/// 业务禁止 import `Llm` / `LlmService` / `core/context` / `core/llm` 类型
+/// ——公开类型经下方 re-export 提供。
 export 'package:zhixing_ai/core/llm/llm.dart'
     show ChatMode, LlmPhase, LlmReadiness;
+// 交付流的段落类型：业务（ChatProvider）要按 think / body 分轨累积，故必须
+// 可见；产出方（ChatGeneration 实现）留在 llm 域内部。
+export 'package:zhixing_ai/core/llm/generation/generation.dart'
+    show ChatDelta, ChatDeltaKind;
 
 /// 摘要传输实现（llm 侧 → context 域 `ConversationSummarizer` 的适配）：
 /// 提示词（`buildSummaryPrompt`，context 域）+ 传输（`Llm.ask`，按模式路由）。
@@ -138,7 +142,8 @@ class ModelGateway {
 
   // ─── 对话面（有状态）───
 
-  /// 一轮对话：给**完整历史**（尾部为本轮新用户消息），回文本流。
+  /// 一轮对话：给**完整历史**（尾部为本轮新用户消息），回**分段文本流**
+  /// （思考段 / 正文段，见 [ChatDelta]）。
   ///
   /// 编排：会话切换复位 → 装配（含压缩，就地更新私有 [_state]）→ 交付
   /// （流式）→ 溢出自愈。端侧溢出（context full）在此承接：强制收缩 →
@@ -153,7 +158,7 @@ class ModelGateway {
   ///
   /// **必须用 `await for` 而非 `yield*`**：`yield*` 委托时内层流的错误直接
   /// 转投输出流、绕过本 try（v1 曾因此让端侧溢出自愈静默失效，单测抓住）。
-  Stream<String> converse(
+  Stream<ChatDelta> converse(
     List<ChatMessage> history, {
     required String systemPrompt,
     String? sessionId,
@@ -175,9 +180,9 @@ class ModelGateway {
     AppLogger.info('ModelGateway', _assembleTrace(assembled));
 
     try {
-      await for (final token
+      await for (final delta
           in delivery.deliver(assembled, systemPrompt: systemPrompt)) {
-        yield token;
+        yield delta;
       }
     } on LlmContextOverflowException {
       AppLogger.warn('ModelGateway', '端侧上下文撑爆，强制收缩后重放');
@@ -190,7 +195,7 @@ class ModelGateway {
       } catch (re) {
         AppLogger.error('ModelGateway', '自愈重放失败', re);
       }
-      yield kLlmFailureReply;
+      yield ChatDelta.body(kLlmFailureReply);
     }
   }
 

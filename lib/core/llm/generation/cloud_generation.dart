@@ -16,7 +16,9 @@ import 'package:zhixing_ai/core/logger.dart';
 /// 坑位备忘：
 ///   - 必须用 [utf8.decoder] 转换原始字节流，多字节 CJK 字符可能被 TCP 拆到两个 chunk；
 ///   - [stop] 要取消响应体订阅——仅取消 CancelToken 对已进入响应体的流无效。
-///   - 云端**不剥 think**（与端侧不一致是既有的有意识选择；是否统一见设计 §10.1 #5）。
+///   - 云端**不做思考分段**：一律按正文上抛（[ChatDelta.body]）。厂商差异未收敛
+///     ——`delta.reasoning_content`（DeepSeek-R1 系）目前被忽略，内联的
+///     `<think>` 标签则原样进入正文。与端侧统一属下一批（P2）。
 class CloudGeneration implements ChatGeneration {
   late final Dio _dio;
 
@@ -62,11 +64,12 @@ class CloudGeneration implements ChatGeneration {
   /// [assembled] 由服务装配（过滤 round==0 + 装窗 + 必要时压缩）。
   /// HTTP 非 200 或网络异常原样上抛，由上层决定降级策略。
   @override
-  Stream<String> deliver(
+  Stream<ChatDelta> deliver(
     AssembledContext assembled, {
     required String systemPrompt,
     bool nudgeTail = true,
   }) {
+    // 装配只取正文：`m.thinking` 是展示层数据，不进请求（见 `ChatMessage`）。
     final payload = assembled.messages
         .map((m) => (
               role: m.role == MessageRole.user ? 'user' : 'assistant',
@@ -77,7 +80,7 @@ class CloudGeneration implements ChatGeneration {
       payload,
       systemPrompt: systemPrompt,
       summaryCard: assembled.summaryCard,
-    );
+    ).map(ChatDelta.body);
   }
 
   /// 云端无会话态：无需预置（契约对称的空实现）。

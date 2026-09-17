@@ -90,7 +90,12 @@ class _FakeDelivery implements ChatGeneration {
   /// 交付时抛出的异常（null = 正常）。抛 [LlmContextOverflowException] 即模拟
   /// 端侧 context full。
   Object? throwOnDeliver;
+
+  /// 正文脚本（常用口径）。需要思考段时改用 [deltas]。
   List<String> tokens = const [];
+
+  /// 分段脚本（优先于 [tokens]）。
+  List<ChatDelta>? deltas;
 
   @override
   bool get isReady => true;
@@ -99,7 +104,7 @@ class _FakeDelivery implements ChatGeneration {
   Future<void> ensureReady() async {}
 
   @override
-  Stream<String> deliver(
+  Stream<ChatDelta> deliver(
     AssembledContext assembled, {
     required String systemPrompt,
     bool nudgeTail = true,
@@ -107,8 +112,15 @@ class _FakeDelivery implements ChatGeneration {
     delivered.add((ctx: assembled, systemPrompt: systemPrompt));
     final error = throwOnDeliver;
     if (error != null) throw error;
+    final scripted = deltas;
+    if (scripted != null) {
+      for (final d in scripted) {
+        yield d;
+      }
+      return;
+    }
     for (final t in tokens) {
-      yield t;
+      yield ChatDelta.body(t);
     }
   }
 
@@ -165,11 +177,26 @@ void main() {
           .converse(history, systemPrompt: '人设X')
           .toList();
 
-      expect(out, ['你', '好']);
+      expect(out.map((d) => d.text), ['你', '好']);
+      expect(out.every((d) => d.kind == ChatDeltaKind.body), isTrue);
       expect(policy.assembleCalls.single, same(history)); // 业务列表原样进转换段
       expect(policy.lastState, isNotNull); // 状态实例由网关持有并传入
       expect(delivery.delivered.single.systemPrompt, '人设X');
       expect(delivery.primed, isEmpty);
+    });
+
+    test('分段原样透传：思考段与正文段都上抛，网关不筛不改', () async {
+      delivery.deltas = [
+        const ChatDelta(kind: ChatDeltaKind.think, text: '推理'),
+        const ChatDelta.body('答案'),
+      ];
+
+      final out = await gateway
+          .converse([user('q')], systemPrompt: 's')
+          .map((d) => '${d.kind.name}:${d.text}')
+          .toList();
+
+      expect(out, ['think:推理', 'body:答案']);
     });
 
     test('交付实例稳定：每轮经工厂取得同一实例（端侧会话不复建）', () async {
@@ -202,7 +229,7 @@ void main() {
       expect(delivery.primed, hasLength(1));
       expect(delivery.primed.single.nudgeTail, isFalse); // 二次重放不做尾部去重
       expect(identical(delivery.primed.single.ctx, healed), isTrue);
-      expect(out, [kLlmFailureReply]); // 本轮以兜底文案收尾
+      expect(out.map((d) => d.text), [kLlmFailureReply]); // 本轮以兜底文案收尾
       expect(delivery.delivered, hasLength(1)); // 生成只发生一次
     });
 
@@ -213,7 +240,7 @@ void main() {
       final out =
           await gateway.converse([user('q')], systemPrompt: 's').toList();
 
-      expect(out, [kLlmFailureReply]); // 自愈失败被吞（网关记日志），兜底仍可达
+      expect(out.map((d) => d.text), [kLlmFailureReply]); // 自愈失败被吞（网关记日志），兜底仍可达
     });
   });
 

@@ -37,7 +37,7 @@ class _RecordingDelivery implements ChatGeneration {
   Future<void> ensureReady() async {}
 
   @override
-  Stream<String> deliver(
+  Stream<ChatDelta> deliver(
     AssembledContext assembled, {
     required String systemPrompt,
     bool nudgeTail = true,

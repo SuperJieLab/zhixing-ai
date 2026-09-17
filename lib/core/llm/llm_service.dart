@@ -111,7 +111,8 @@ class LlmService implements Llm {
   /// ① 订阅设置的后端通知源（窄 `Listenable`）——此后用户切模式 / 改
   /// BYOK 三件套，服务即时切换 / 重建资源（本地引擎延迟释放 + 防抖）；
   /// ② 订阅活跃模型变更——切模型时旧引擎资源立即拆除（见 [_onActiveModelChanged]）；
-  /// ③ 按当前模式预热：本地 → 异步加载引擎；云端 → 校验 BYOK 三件套。
+  /// ③ 按当前模式预热：本地 → 异步加载引擎并首轮预热（见
+  /// `LocalGeneration.ensureReady`）；云端 → 校验 BYOK 三件套。
   /// 失败不抛（就绪态转 failed，由 UI 表达；页面进入时还有异步兜底）。
   Future<void> initialize() async {
     _settings.backendListenable.addListener(_onBackendSettingChanged);

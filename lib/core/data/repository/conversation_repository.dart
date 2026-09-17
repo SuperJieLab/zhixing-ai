@@ -128,13 +128,7 @@ class ConversationRepository {
 
   /// 更新消息列表（整批覆盖 JSON）
   Future<void> updateMessages(int id, List<ChatMessage> messages) async {
-    final list = messages
-        .map((m) => {
-              'role': m.role.name,
-              'content': m.content,
-              'round': m.round,
-            })
-        .toList();
+    final list = messages.map((m) => m.toJson()).toList();
     await _ensureDb.update(
       'conversations',
       {

@@ -24,6 +24,7 @@
 | 功能 | 说明 |
 |------|------|
 | 🎯 助手对话 | AI 主动分析、拆解、建议，注入已有目标检测重叠，建议合并而非新增 |
+| 💭 思考过程可见 | 模型自述推理与正文**分区展示**（气泡内可折叠回看，生成中默认展开）；思考段只展示、不参与后续上下文 |
 | ☁️ 云端对话（可选） | BYOK 自带模型 API（baseUrl/key/模型名），端侧直连任意 OpenAI 兼容端点，不经过本应用服务端 |
 | 📊 全局面板 | Dashboard 三区：目标与策略 / 执行路线 / 洞察 |
 | 🔍 自动提取 | 每次对话结束，LLM 提取目标/策略/洞察，用户确认后生效 |
@@ -100,7 +101,7 @@ test/                       # 测试（目录结构与 lib/ 同构）
 │   ├── model_gateway_test.dart  # 门面编排（装配 → 生成 → 溢出自愈）
 │   ├── context/            # 装配 / 双端策略 / 摘要提示词
 │   ├── llm/                # generation（端侧重放、云端 SSE）/ single_shot（输入守门、端侧单次推理）/ llm_service
-│   ├── data/repository/    # 设置仓库
+│   ├── data/               # models（ChatMessage 落库编解码）/ repository（设置仓库）
 │   └── platform/           # PushSocketService
 ├── features/
 │   ├── chat/               # page / providers / widgets / utils / prompt
