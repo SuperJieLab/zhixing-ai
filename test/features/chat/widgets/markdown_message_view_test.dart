@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zhixing_ai/core/ui/theme.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/features/chat/widgets/markdown_message_view.dart';
 
 /// MarkdownMessageView 表格渲染测试
@@ -118,7 +118,7 @@ void main() {
       if (linkSpan != null) break;
     }
     expect(linkSpan, isNotNull);
-    expect(linkSpan!.style?.color, isNot(AppTheme.primary));
+    expect(linkSpan!.style?.color, isNot(AppTokens.light.sage));
     expect(linkSpan!.style?.decoration, isNot(TextDecoration.underline));
     expect(linkSpan!.recognizer, isNull);
   });

@@ -6,22 +6,10 @@ import 'app_tokens.dart';
 ///
 /// 方向 A 的唯一全局主题入口：颜色、字体、按钮/导航/输入/浮层等组件主题
 /// 都由 [AppTokens] / [AppTypography] 生成；页面不再各自重设一套色。
-/// 下方静态色常量是第 1/2 期遗留给未迁移页面的过渡别名，第 3 期收口时
-/// 会随页面迁移退出；新代码不得引用它们。
+/// 旧静态色板已随第 3 期页面迁移移除。
 ///
 /// 使用方式：在 MaterialApp 中传入 [AppTheme.lightTheme]。
 class AppTheme {
-  /// @deprecated 第 3 期收口后移除；改用 `AppTokens.of(context).sage`。
-  static const Color primary = Color(0xFF5B6D5B);
-  static const Color secondary = Color(0xFF8B7355);
-  static const Color surface = Color(0xFFF5F0EB);
-  static const Color background = Color(0xFFFAFAF8);
-  static const Color accent = Color(0xFFD4A574);
-  static const Color error = Color(0xFFC44E4E);
-  static const Color warning = Color(0xFFD4A060);
-  static const Color textPrimary = Color(0xFF2C2C2C);
-  static const Color textSecondary = Color(0xFF6B6B6B);
-
   static ColorScheme _colorScheme(AppTokens t) {
     // fromSeed 只提供基础；页面上实际会用到的每个 UI 角色都显式覆盖成
     // A token，避免 tonalSpot 派生的绿/灰绕开视觉系统。

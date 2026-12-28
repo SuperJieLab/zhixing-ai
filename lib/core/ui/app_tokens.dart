@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 /// 方向 A「安静的计划簿」的语义 token。
 ///
-/// 新页面只从这里取颜色、字号、间距与圆角；旧 `AppTheme` 的静态常量在
-/// 第 1 期保留给尚未迁移的页面，第 3 期再清理。浅色主题：`AppTheme.lightTheme`
+/// 所有页面只从这里取颜色、字号、间距与圆角。浅色主题：`AppTheme.lightTheme`
 /// 通过 `extensions` 挂载本对象，页面用 [AppTokens.of] 读取。
 @immutable
 class AppTokens extends ThemeExtension<AppTokens> {
