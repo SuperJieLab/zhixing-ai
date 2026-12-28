@@ -200,7 +200,7 @@ void main() {
         await _noLayoutError(tester);
       });
 
-      testWidgets('Goals：mixed states', (tester) async {
+      testWidgets('Goals：mixed states 与 empty', (tester) async {
         _setSize(tester, size);
         await tester.pumpWidget(_themed(GoalsPage(
           state: DashboardState(
@@ -215,6 +215,17 @@ void main() {
           onRetry: () {},
         )));
         await _noLayoutError(tester);
+        expect(find.text('还没有目标'), findsNothing);
+
+        await tester.pumpWidget(_themed(GoalsPage(
+          state: DashboardState(),
+          onOpenGoal: (_) {},
+          onStartConversation: () {},
+          onRetry: () {},
+        )));
+        await _noLayoutError(tester);
+        expect(find.text('还没有目标'), findsOneWidget);
+        expect(find.text('开始第一次对话'), findsOneWidget);
       });
 
       testWidgets('Review：empty 与 error', (tester) async {

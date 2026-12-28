@@ -89,6 +89,7 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
+            style: TextButton.styleFrom(foregroundColor: tokens.muted),
             child: const Text('取消'),
           ),
           FilledButton(
@@ -156,12 +157,17 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
             PopupMenuButton<GoalStatus>(
               key: const ValueKey('goal-status-menu'),
               tooltip: '目标状态',
+              color: tokens.card,
+              icon: Icon(Icons.more_vert_rounded, color: tokens.sage),
               onSelected: _selectStatus,
               itemBuilder: (_) => [
                 for (final status in _availableStatuses)
                   PopupMenuItem(
                     value: status,
-                    child: Text(_statusActionLabel(status)),
+                    child: Text(
+                      _statusActionLabel(status),
+                      style: AppTypography.bodyLarge.copyWith(color: tokens.ink),
+                    ),
                   ),
               ],
             ),

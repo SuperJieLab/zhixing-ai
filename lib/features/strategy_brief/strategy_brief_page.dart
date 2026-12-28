@@ -81,6 +81,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
   }
 
   Widget _buildBody(StrategyBriefState state) {
+    final tokens = AppTokens.of(context);
     switch (state.status) {
       case BriefStatus.loading:
       case BriefStatus.extracting:
@@ -117,6 +118,10 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                 const SizedBox(height: 24),
                 OutlinedButton(
                   onPressed: _returnToToday,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: tokens.sage,
+                    minimumSize: const Size(0, 44),
+                  ),
                   child: const Text('回到今天'),
                 ),
               ],
@@ -140,12 +145,21 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
               const SizedBox(height: 24),
               FilledButton.icon(
                 onPressed: () => _provider.extract(),
+                style: FilledButton.styleFrom(
+                  backgroundColor: tokens.sage,
+                  foregroundColor: tokens.onDeepSage,
+                  minimumSize: const Size(0, 44),
+                ),
                 icon: const Icon(Icons.refresh),
                 label: const Text('重试'),
               ),
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: _returnToToday,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: tokens.sage,
+                  minimumSize: const Size(0, 44),
+                ),
                 child: const Text('回到今天'),
               ),
             ],
@@ -575,6 +589,10 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
         Center(
           child: OutlinedButton.icon(
             onPressed: _returnToToday,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: tokens.sage,
+              minimumSize: const Size(0, 44),
+            ),
             icon: const Icon(Icons.wb_sunny_outlined),
             label: const Text('回到今天'),
           ),

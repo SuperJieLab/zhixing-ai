@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/features/chat/chat_page.dart';
 import 'package:zhixing_ai/features/history/providers/history_provider.dart';
@@ -127,6 +128,7 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   Widget _buildEmptyState() {
+    final tokens = AppTokens.of(context);
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -155,6 +157,11 @@ class _HistoryPageState extends State<HistoryPage> {
                 ),
               );
             },
+            style: FilledButton.styleFrom(
+              backgroundColor: tokens.sage,
+              foregroundColor: tokens.onDeepSage,
+              minimumSize: const Size(0, 44),
+            ),
             child: const Text('开始第一次对话'),
           ),
         ],

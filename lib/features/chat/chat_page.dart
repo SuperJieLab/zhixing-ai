@@ -206,6 +206,8 @@ class _ChatPageState extends State<ChatPage> {
       metrics.pixels >= metrics.maxScrollExtent - 40;
 
   bool _handleScrollNotification(ScrollNotification notification) {
+    // 嵌套的横向表格滚动不应改变消息列表是否贴底的状态。
+    if (notification.depth != 0) return false;
     if (notification is ScrollUpdateNotification &&
         notification.dragDetails != null) {
       _autoFollow = _isNearBottom(notification.metrics);

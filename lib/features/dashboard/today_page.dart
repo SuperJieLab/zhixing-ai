@@ -59,6 +59,10 @@ class TodayPage extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
+              style: TextButton.styleFrom(
+                foregroundColor: tokens.muted,
+                minimumSize: const Size(0, 44),
+              ),
               child: const Text('取消'),
             ),
             FilledButton(
