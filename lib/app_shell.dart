@@ -9,6 +9,7 @@ import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/core/ui/route_observer.dart';
 import 'package:zhixing_ai/features/chat/chat_page.dart';
 import 'package:zhixing_ai/features/dashboard/goal_detail_page.dart';
+import 'package:zhixing_ai/features/dashboard/goals_page.dart';
 import 'package:zhixing_ai/features/dashboard/providers/dashboard_provider.dart';
 import 'package:zhixing_ai/features/dashboard/today_page.dart';
 import 'package:zhixing_ai/features/dashboard/widgets/today_setup_card.dart';
@@ -154,11 +155,7 @@ class _AppShellState extends State<AppShell> with RouteAware {
           ),
           KeyedSubtree(
             key: const ValueKey('shell-page-goals'),
-            child: const _ShellPlaceholder(
-              title: '目标',
-              hint: '全部目标与策略',
-              icon: Icons.flag_outlined,
-            ),
+            child: GoalsPage(state: _provider.state, onOpenGoal: _openGoal),
           ),
           KeyedSubtree(
             key: const ValueKey('shell-page-review'),
