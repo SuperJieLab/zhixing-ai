@@ -12,10 +12,14 @@ class ReviewPage extends StatelessWidget {
     super.key,
     required this.state,
     required this.onStartConversation,
+    this.onReturnToday,
   });
 
   final DashboardState state;
   final VoidCallback onStartConversation;
+
+  /// AppShell 的「切回今天」回调；透传给 HistoryPage / Chat / Brief。
+  final VoidCallback? onReturnToday;
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +103,9 @@ class ReviewPage extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute<void>(
-                    builder: (_) => const HistoryPage(),
+                    builder: (_) => HistoryPage(
+                      onReturnToday: onReturnToday,
+                    ),
                   ),
                 );
               },

@@ -92,11 +92,16 @@ class _AppShellState extends State<AppShell> with RouteAware {
     );
   }
 
+  void _returnToToday() => _select(0);
+
   void _startNewConversation() {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => const ChatPage(topic: ''),
+        builder: (_) => ChatPage(
+          topic: '',
+          onReturnToday: _returnToToday,
+        ),
       ),
     );
   }
@@ -184,6 +189,7 @@ class _AppShellState extends State<AppShell> with RouteAware {
             child: ReviewPage(
               state: _provider.state,
               onStartConversation: _startNewConversation,
+              onReturnToday: _returnToToday,
             ),
           ),
           KeyedSubtree(

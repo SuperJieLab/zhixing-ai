@@ -402,6 +402,35 @@ void main() {
     expect(provider.state.strategies.single.completed, isTrue);
   });
 
+  testWidgets('AppShell：Review→Chat→Brief 点回到今天后 selectedIndex 回 0', (tester) async {
+    final repo = _FakeDashboardRepository();
+    final provider = _MutableDashboardProvider(repo);
+    final llm = FakeLlm()..ready = true;
+    llm.markReadiness(const LlmReadiness.ready());
+    await tester.pumpWidget(_app(provider, gateway: FakeGateway(llm: llm)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('nav-review')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('shell-page-review')), findsOneWidget);
+    await tester.tap(find.text('开始第一次对话'));
+    await tester.pumpAndSettle();
+    expect(find.text('结束对话'), findsOneWidget);
+
+    await tester.tap(find.text('结束对话'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('回到今天'), findsOneWidget);
+
+    await tester.tap(find.text('回到今天'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      0,
+    );
+    expect(find.byKey(const ValueKey('shell-page-today')), findsOneWidget);
+  });
+
   testWidgets('Today 失败 → 重试真正调用 load 并恢复', (tester) async {
     final repo = _FlakyDashboardRepository();
     final provider = _FlakyDashboardProvider(repo);

@@ -23,11 +23,13 @@ void main() {
       frequency: 2,
       detectedAt: DateTime(2026, 1, 1),
     );
+    var returned = 0;
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.lightTheme,
       home: ReviewPage(
         state: DashboardState(crossPatterns: [pattern]),
         onStartConversation: () {},
+        onReturnToday: () => returned++,
       ),
     ));
     await tester.pumpAndSettle();
@@ -38,7 +40,10 @@ void main() {
 
     await tester.tap(find.text('历史对话'));
     await tester.pumpAndSettle();
-    expect(find.byType(HistoryPage), findsOneWidget);
+    final history = tester.widget<HistoryPage>(find.byType(HistoryPage));
+    expect(history.onReturnToday, isNotNull);
+    history.onReturnToday!();
+    expect(returned, 1);
   });
 
   testWidgets('无洞察时给出开始对话的主行动', (tester) async {

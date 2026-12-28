@@ -2,14 +2,33 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:zhixing_ai/core/data/models/conversation.dart';
 import 'package:zhixing_ai/core/model_gateway.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/features/strategy_brief/providers/strategy_brief_provider.dart';
 import 'package:zhixing_ai/features/strategy_brief/strategy_detail_page.dart';
 
+/// 统计已处理（确认或忽略）的提取建议数；进度 UI 由此派生，不另存计数器。
+int processedBriefCount(StrategyBriefState state) {
+  return state.confirmedNewGoals.union(state.ignoredNewGoals).length +
+      state.confirmedGoalUpdates.union(state.ignoredGoalUpdates).length +
+      state.confirmedInsights.union(state.ignoredInsights).length;
+}
+
 class StrategyBriefPage extends StatefulWidget {
   final Conversation conversation;
 
-  const StrategyBriefPage({super.key, required this.conversation});
+  /// 测试可注入的 provider；不传时页面默认用 ModelGateway 构造。
+  final StrategyBriefProvider? provider;
+
+  /// 由 AppShell 沿调用链传入：先切到「今天」tab，再 popUntil(isFirst)。
+  final VoidCallback? onReturnToday;
+
+  const StrategyBriefPage({
+    super.key,
+    required this.conversation,
+    this.provider,
+    this.onReturnToday,
+  });
 
   @override
   State<StrategyBriefPage> createState() => _StrategyBriefPageState();
@@ -21,10 +40,11 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
   @override
   void initState() {
     super.initState();
-    _provider = StrategyBriefProvider(
-      widget.conversation,
-      gateway: context.read<ModelGateway>(),
-    );
+    _provider = widget.provider ??
+        StrategyBriefProvider(
+          widget.conversation,
+          gateway: context.read<ModelGateway>(),
+        );
     _provider.addListener(_onStateChanged);
     _provider.extract();
   }
@@ -39,7 +59,8 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
     if (mounted) setState(() {});
   }
 
-  void _returnToDashboard() {
+  void _returnToToday() {
+    widget.onReturnToday?.call();
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
@@ -95,8 +116,8 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                 ),
                 const SizedBox(height: 24),
                 OutlinedButton(
-                  onPressed: _returnToDashboard,
-                  child: const Text('返回首页'),
+                  onPressed: _returnToToday,
+                  child: const Text('回到今天'),
                 ),
               ],
             ),
@@ -117,9 +138,15 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
               Text(state.errorMessage ?? '分析失败',
                   style: const TextStyle(color: AppTheme.textSecondary)),
               const SizedBox(height: 24),
+              FilledButton.icon(
+                onPressed: () => _provider.extract(),
+                icon: const Icon(Icons.refresh),
+                label: const Text('重试'),
+              ),
+              const SizedBox(height: 8),
               OutlinedButton(
-                onPressed: _returnToDashboard,
-                child: const Text('返回首页'),
+                onPressed: _returnToToday,
+                child: const Text('回到今天'),
               ),
             ],
           ),
@@ -128,6 +155,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
   }
 
   Widget _buildContent(StrategyBriefState state) {
+    final tokens = AppTokens.of(context);
     final extraction = state.extraction!;
     final totalItems = extraction.newGoals.length +
         extraction.goalUpdates.length +
@@ -138,17 +166,25 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text('助手从本次对话中发现了 $totalItems 条建议',
-              style: const TextStyle(
-                  fontSize: 14,
-                  color: AppTheme.textSecondary,
-                  fontWeight: FontWeight.w500)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('助手从本次对话中发现了 $totalItems 条建议',
+                  style: const TextStyle(
+                      fontSize: 14,
+                      color: AppTheme.textSecondary,
+                      fontWeight: FontWeight.w500)),
+              const SizedBox(height: 4),
+              Text('已处理 ${processedBriefCount(state)} / $totalItems',
+                  style: AppTypography.meta.copyWith(color: tokens.muted)),
+            ],
+          ),
         ),
         const SizedBox(height: 20),
 
         // Zone 1: 新目标
         if (extraction.newGoals.isNotEmpty) ...[
-          _buildSectionHeader('🎯 新目标', Icons.flag_rounded,
+          _buildSectionHeader('新目标', Icons.flag_rounded,
               count: extraction.newGoals.length),
           const SizedBox(height: 8),
           ...extraction.newGoals.asMap().entries.map((entry) {
@@ -174,8 +210,6 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600)),
                           ),
-                          const Icon(Icons.chevron_right,
-                              size: 18, color: AppTheme.textSecondary),
                         ],
                       ),
                       if (goal.notes != null && goal.notes!.isNotEmpty) ...[
@@ -274,7 +308,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
 
         // Zone 2: 已有目标变更
         if (extraction.goalUpdates.isNotEmpty) ...[
-          _buildSectionHeader('🔄 已有目标变更', Icons.update_rounded,
+          _buildSectionHeader('已有目标变更', Icons.update_rounded,
               count: extraction.goalUpdates.length,
               chipColor: AppTheme.secondary),
           const SizedBox(height: 8),
@@ -419,7 +453,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
 
         // Zone 3: 洞察
         if (extraction.crossPatterns.isNotEmpty) ...[
-          _buildSectionHeader('💡 洞察', Icons.lightbulb_rounded,
+          _buildSectionHeader('洞察', Icons.lightbulb_rounded,
               count: extraction.crossPatterns.length,
               chipColor: AppTheme.accent),
           const SizedBox(height: 8),
@@ -540,9 +574,9 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
         const SizedBox(height: 8),
         Center(
           child: OutlinedButton.icon(
-            onPressed: _returnToDashboard,
-            icon: const Icon(Icons.dashboard),
-            label: const Text('返回首页'),
+            onPressed: _returnToToday,
+            icon: const Icon(Icons.wb_sunny_outlined),
+            label: const Text('回到今天'),
           ),
         ),
         const SizedBox(height: 32),

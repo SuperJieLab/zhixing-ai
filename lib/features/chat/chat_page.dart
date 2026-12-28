@@ -24,11 +24,15 @@ class ChatPage extends StatefulWidget {
 
   final ChatProviderFactory? providerFactory;
 
+  /// 由 AppShell 沿调用链传入；结束对话进入 Brief 后仍可回到今天 tab。
+  final VoidCallback? onReturnToday;
+
   const ChatPage({
     super.key,
     required this.topic,
     this.conversation,
     this.providerFactory,
+    this.onReturnToday,
   });
 
   @override
@@ -100,7 +104,10 @@ class _ChatPageState extends State<ChatPage> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => StrategyBriefPage(conversation: conversation),
+        builder: (_) => StrategyBriefPage(
+          conversation: conversation,
+          onReturnToday: widget.onReturnToday,
+        ),
       ),
     );
   }

@@ -54,11 +54,15 @@ void main() {
   /// 这样 `Navigator.pushReplacement` 推出的新路由（如分析页）仍是它的
   /// 后代，才能读到 ModelGateway。若把 Provider 放进 `home` 内部，新路由
   /// 会变成它的兄弟，读取必然抛 ProviderNotFound（真实 bug 的测试镜像）。
-  Widget buildTestWidget({String topic = '职业发展', FakeLlm? llm}) {
+  Widget buildTestWidget({
+    String topic = '职业发展',
+    FakeLlm? llm,
+    VoidCallback? onReturnToday,
+  }) {
     return Provider<ModelGateway>.value(
       value: FakeGateway(llm: llm ?? FakeLlm()),
       child: MaterialApp(
-        home: ChatPage(topic: topic),
+        home: ChatPage(topic: topic, onReturnToday: onReturnToday),
       ),
     );
   }
@@ -120,6 +124,21 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(StrategyBriefPage), findsOneWidget);
+  });
+
+  testWidgets('结束对话把 onReturnToday 传给 StrategyBriefPage', (tester) async {
+    var returned = 0;
+    await tester.pumpWidget(buildTestWidget(onReturnToday: () => returned++));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('结束对话'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final brief = tester.widget<StrategyBriefPage>(
+      find.byType(StrategyBriefPage),
+    );
+    expect(brief.onReturnToday, isNotNull);
+    brief.onReturnToday!();
+    expect(returned, 1);
   });
 
   testWidgets('ChatPage 流式增长时贴底跟随，上滑不被拉回，回底后恢复', (tester) async {

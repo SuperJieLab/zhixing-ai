@@ -11,7 +11,13 @@ import 'package:zhixing_ai/features/strategy_brief/strategy_brief_page.dart';
 /// 展示所有已完成/进行中的会话记录。
 /// 通过 [HistoryProvider] 管理状态（Provider → ConversationService → Repository）。
 class HistoryPage extends StatefulWidget {
-  const HistoryPage({super.key});
+  /// 测试注入缝；不传时仍用真实 service + loadAll。
+  final HistoryProvider? provider;
+
+  /// 由上层显式传入，打开 Chat / Brief 时继续透传。
+  final VoidCallback? onReturnToday;
+
+  const HistoryPage({super.key, this.provider, this.onReturnToday});
 
   @override
   State<HistoryPage> createState() => _HistoryPageState();
@@ -21,7 +27,7 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => HistoryProvider()..loadAll(),
+      create: (_) => widget.provider ?? (HistoryProvider()..loadAll()),
       child: Consumer<HistoryProvider>(
         builder: (_, provider, _) {
           return Scaffold(
@@ -68,7 +74,10 @@ class _HistoryPageState extends State<HistoryPage> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => StrategyBriefPage(conversation: conv),
+                  builder: (_) => StrategyBriefPage(
+                    conversation: conv,
+                    onReturnToday: widget.onReturnToday,
+                  ),
                 ),
               ).then((_) => provider.loadAll());
             } else {
@@ -78,6 +87,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   builder: (_) => ChatPage(
                     topic: conv.topic,
                     conversation: conv,
+                    onReturnToday: widget.onReturnToday,
                   ),
                 ),
               ).then((_) => provider.loadAll());
