@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/features/dashboard/goal_category_color.dart';
 
@@ -8,11 +9,16 @@ class GoalDetailPage extends StatefulWidget {
   final List<Strategy> strategies;
   final void Function(Strategy) onStrategyToggle;
 
+  /// 把目标状态写库并重新加载由上层（AppShell → DashboardProvider）负责；
+  /// 这里只做菜单/确认与 await 后返回。
+  final Future<void> Function(GoalStatus status)? onGoalStatusChange;
+
   const GoalDetailPage({
     super.key,
     required this.goal,
     required this.strategies,
     required this.onStrategyToggle,
+    this.onGoalStatusChange,
   });
 
   @override
@@ -26,6 +32,82 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
   void initState() {
     super.initState();
     _strategies = List.from(widget.strategies);
+  }
+
+  List<GoalStatus> get _availableStatuses {
+    switch (widget.goal.status) {
+      case GoalStatus.active:
+        return const [GoalStatus.paused, GoalStatus.completed];
+      case GoalStatus.paused:
+        return const [GoalStatus.active];
+      case GoalStatus.completed:
+      case GoalStatus.proposed:
+        return const [];
+    }
+  }
+
+  String _statusActionLabel(GoalStatus status) {
+    switch (status) {
+      case GoalStatus.active:
+        return '恢复';
+      case GoalStatus.paused:
+        return '暂停';
+      case GoalStatus.completed:
+        return '完成';
+      case GoalStatus.proposed:
+        return '开始';
+    }
+  }
+
+  String _statusDescription(GoalStatus status) {
+    switch (status) {
+      case GoalStatus.active:
+        return '进行中';
+      case GoalStatus.paused:
+        return '已暂停';
+      case GoalStatus.completed:
+        return '已完成';
+      case GoalStatus.proposed:
+        return '待确认';
+    }
+  }
+
+  Future<void> _selectStatus(GoalStatus status) async {
+    final tokens = AppTokens.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: tokens.card,
+        title: Text(
+          '${_statusActionLabel(status)}目标',
+          style: AppTypography.sectionTitle.copyWith(color: tokens.ink),
+        ),
+        content: Text(
+          '将「${widget.goal.title}」标记为${_statusDescription(status)}。',
+          style: AppTypography.body.copyWith(color: tokens.muted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: tokens.sage,
+              foregroundColor: tokens.onDeepSage,
+            ),
+            child: const Text('确认'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final change = widget.onGoalStatusChange;
+    if (change == null) return;
+    await change(status);
+    if (!mounted) return;
+    if (Navigator.of(context).canPop()) Navigator.of(context).pop();
   }
 
   void _toggleStrategy(Strategy strategy) {
@@ -68,6 +150,21 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.goal.title),
+        actions: [
+          if (_availableStatuses.isNotEmpty)
+            PopupMenuButton<GoalStatus>(
+              key: const ValueKey('goal-status-menu'),
+              tooltip: '目标状态',
+              onSelected: _selectStatus,
+              itemBuilder: (_) => [
+                for (final status in _availableStatuses)
+                  PopupMenuItem(
+                    value: status,
+                    child: Text(_statusActionLabel(status)),
+                  ),
+              ],
+            ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

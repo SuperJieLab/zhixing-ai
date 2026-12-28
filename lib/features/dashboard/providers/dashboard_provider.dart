@@ -67,6 +67,18 @@ class DashboardProvider {
   List<Strategy> get todayTasks =>
       pendingStrategiesForToday(_state.goals, _state.strategies);
 
+  /// 进行中目标里已完成的策略；供今天页的「已完成」组直接撤销。
+  List<Strategy> get todayCompletedTasks {
+    final activeGoalIds = _state.goals
+        .where((g) => g.status == GoalStatus.active)
+        .map((g) => g.id)
+        .whereType<int>()
+        .toSet();
+    return _state.strategies
+        .where((s) => s.completed && activeGoalIds.contains(s.goalId))
+        .toList();
+  }
+
   final List<void Function(DashboardState)> _listeners = [];
 
   void addListener(void Function(DashboardState) listener) {

@@ -11,6 +11,7 @@ import 'package:zhixing_ai/core/model_gateway.dart' show LlmReadiness, ModelGate
 import 'package:zhixing_ai/core/platform/sync_service.dart';
 import 'package:zhixing_ai/core/ui/route_observer.dart';
 import 'package:zhixing_ai/features/dashboard/providers/dashboard_provider.dart';
+import 'package:zhixing_ai/features/dashboard/widgets/today_focus_card.dart';
 
 import '../support/fake_llm.dart';
 
@@ -35,6 +36,25 @@ class _FakeDashboardRepository extends DashboardRepository {
 
   @override
   Future<List<CrossPattern>> getAllCrossPatterns() async => patterns;
+
+  @override
+  Future<void> updateStrategyCompleted(int strategyId, bool completed) async {
+    final index = strategies.indexWhere((s) => s.id == strategyId);
+    if (index >= 0) strategies[index].completed = completed;
+  }
+
+  @override
+  Future<void> updateGoalStatus(int goalId, GoalStatus status) async {
+    final index = goals.indexWhere((g) => g.id == goalId);
+    if (index >= 0) goals[index].status = status;
+  }
+
+  @override
+  Future<void> completeAllStrategiesForGoal(int goalId) async {
+    for (final strategy in strategies.where((s) => s.goalId == goalId)) {
+      strategy.completed = true;
+    }
+  }
 }
 
 class _NoopSyncService extends SyncService {
@@ -317,6 +337,69 @@ void main() {
 
     expect(find.text('本地模型还没准备好'), findsOneWidget);
     expect(find.text('去模型管理'), findsOneWidget);
+  });
+
+  testWidgets('AppShell：Today 完成按钮确认后走 provider 并更新策略', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = _FakeDashboardRepository(
+      goals: [_goal(1, '职业转型')],
+      strategies: [
+        Strategy(
+          id: 11,
+          goalId: 1,
+          description: '给做产品的朋友发消息',
+          createdAt: DateTime(2026, 12, 1),
+        ),
+      ],
+    );
+    final provider = _MutableDashboardProvider(repo);
+    await tester.pumpWidget(_app(provider));
+    await tester.pumpAndSettle();
+
+    final toggle = find.byKey(const ValueKey('today-task-toggle-11'));
+    expect(toggle, findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '完成'));
+    await tester.pumpAndSettle();
+
+    expect(provider.state.strategies.single.completed, isTrue);
+  });
+
+  testWidgets('AppShell：Today 焦点进入 GoalDetail，确认完成走 provider 级联', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = _FakeDashboardRepository(
+      goals: [_goal(1, '职业转型')],
+      strategies: [
+        Strategy(
+          id: 11,
+          goalId: 1,
+          description: '给做产品的朋友发消息',
+          createdAt: DateTime(2026, 12, 1),
+        ),
+      ],
+    );
+    final provider = _MutableDashboardProvider(repo);
+    await tester.pumpWidget(_app(provider));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(TodayFocusCard));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('goal-status-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('完成'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+
+    expect(provider.state.goals.single.status, GoalStatus.completed);
+    expect(provider.state.strategies.single.completed, isTrue);
   });
 
   testWidgets('Today 失败 → 重试真正调用 load 并恢复', (tester) async {

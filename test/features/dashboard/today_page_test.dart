@@ -6,6 +6,7 @@ import 'package:zhixing_ai/features/dashboard/engine/today_focus.dart';
 import 'package:zhixing_ai/features/dashboard/providers/dashboard_provider.dart';
 import 'package:zhixing_ai/features/dashboard/today_page.dart';
 import 'package:zhixing_ai/features/dashboard/widgets/today_focus_card.dart';
+import 'package:zhixing_ai/features/dashboard/widgets/today_task_tile.dart';
 
 Goal _goal() => Goal(
       id: 1,
@@ -26,6 +27,8 @@ Strategy _strategy() => Strategy(
       createdAt: DateTime(2026, 1, 2),
     );
 
+Strategy _completedStrategy() => _strategy()..completed = true;
+
 void main() {
   group('TodayPage', () {
     testWidgets('首屏顺序为 今日焦点 → 接下来 → 进行中的目标，焦点含目标/截止日/下一步',
@@ -42,6 +45,8 @@ void main() {
           focusGoal: focus?.goal,
           focusStrategy: focus?.strategy,
           todayTasks: pendingStrategiesForToday(state.goals, state.strategies),
+          todayCompletedTasks: const [],
+          onToggleStrategy: (_) {},
           onOpenGoal: (g) => opened = g,
           onStartConversation: () {},
           onOpenGoals: () {},
@@ -77,6 +82,8 @@ void main() {
           focusGoal: null,
           focusStrategy: null,
           todayTasks: const [],
+          todayCompletedTasks: const [],
+          onToggleStrategy: (_) {},
           onOpenGoal: (_) {},
           onStartConversation: () {},
           onOpenGoals: () {},
@@ -103,6 +110,8 @@ void main() {
           focusGoal: focus?.goal,
           focusStrategy: focus?.strategy,
           todayTasks: pendingStrategiesForToday(state.goals, state.strategies),
+          todayCompletedTasks: const [],
+          onToggleStrategy: (_) {},
           onOpenGoal: (_) {},
           onStartConversation: () {},
           onOpenGoals: () {},
@@ -122,6 +131,8 @@ void main() {
           focusGoal: null,
           focusStrategy: null,
           todayTasks: const [],
+          todayCompletedTasks: const [],
+          onToggleStrategy: (_) {},
           onOpenGoal: (_) {},
           onStartConversation: () => started = true,
           onOpenGoals: () {},
@@ -134,6 +145,85 @@ void main() {
       await tester.tap(cta);
       await tester.pump();
       expect(started, isTrue);
+    });
+
+    testWidgets('接下来行显示优先级/截止日/下一步，完成需先确认', (tester) async {
+      final goal = _goal();
+      final strategy = _strategy();
+      final state = DashboardState(goals: [goal], strategies: [strategy]);
+      final focus = selectTodayFocus(state.goals, state.strategies);
+      final toggled = <Strategy>[];
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: TodayPage(
+          state: state,
+          focusGoal: focus?.goal,
+          focusStrategy: focus?.strategy,
+          todayTasks: [strategy],
+          todayCompletedTasks: const [],
+          onToggleStrategy: toggled.add,
+          onOpenGoal: (_) {},
+          onStartConversation: () {},
+          onOpenGoals: () {},
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      final tile = find.byType(TodayTaskTile);
+      expect(tile, findsOneWidget);
+      expect(find.descendant(of: tile, matching: find.textContaining('优先级 5')),
+          findsOneWidget);
+      expect(find.descendant(of: tile, matching: find.textContaining('2027-01-31')),
+          findsOneWidget);
+      expect(find.descendant(of: tile, matching: find.textContaining('下一步')),
+          findsOneWidget);
+
+      final toggle = find.byKey(const ValueKey('today-task-toggle-11'));
+      expect(toggle, findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('完成这条策略？'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(toggled, isEmpty);
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, '完成'));
+      await tester.pumpAndSettle();
+      expect(toggled.single.id, 11);
+    });
+
+    testWidgets('已完成组可见，点完成按钮可撤销（先确认）', (tester) async {
+      final goal = _goal();
+      final strategy = _completedStrategy();
+      final state = DashboardState(goals: [goal], strategies: [strategy]);
+      final toggled = <Strategy>[];
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: TodayPage(
+          state: state,
+          focusGoal: null,
+          focusStrategy: null,
+          todayTasks: const [],
+          todayCompletedTasks: [strategy],
+          onToggleStrategy: toggled.add,
+          onOpenGoal: (_) {},
+          onStartConversation: () {},
+          onOpenGoals: () {},
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('已完成'), findsOneWidget);
+      expect(find.byType(TodayTaskTile), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('today-task-toggle-11')));
+      await tester.pumpAndSettle();
+      expect(find.text('取消完成这条策略？'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, '取消完成'));
+      await tester.pumpAndSettle();
+      expect(toggled.single.id, 11);
+      expect(toggled.single.completed, isTrue);
     });
   });
 }

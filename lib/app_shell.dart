@@ -85,6 +85,8 @@ class _AppShellState extends State<AppShell> with RouteAware {
           strategies: strategies,
           onStrategyToggle: (s) =>
               _provider.toggleStrategy(s.id!, !s.completed),
+          onGoalStatusChange: (status) =>
+              _provider.toggleGoalStatus(goal.id!, status),
         ),
       ),
     );
@@ -145,6 +147,9 @@ class _AppShellState extends State<AppShell> with RouteAware {
           focusGoal: focus?.goal,
           focusStrategy: focus?.strategy,
           todayTasks: _provider.todayTasks,
+          todayCompletedTasks: _provider.todayCompletedTasks,
+          onToggleStrategy: (s) =>
+              _provider.toggleStrategy(s.id!, !s.completed),
           onOpenGoal: _openGoal,
           onStartConversation: _startNewConversation,
           onOpenGoals: _openGoals,

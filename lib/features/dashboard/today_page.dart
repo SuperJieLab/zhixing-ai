@@ -17,6 +17,8 @@ class TodayPage extends StatelessWidget {
     required this.focusGoal,
     required this.focusStrategy,
     required this.todayTasks,
+    required this.todayCompletedTasks,
+    required this.onToggleStrategy,
     required this.onOpenGoal,
     required this.onStartConversation,
     required this.onOpenGoals,
@@ -28,6 +30,8 @@ class TodayPage extends StatelessWidget {
   final Goal? focusGoal;
   final Strategy? focusStrategy;
   final List<Strategy> todayTasks;
+  final List<Strategy> todayCompletedTasks;
+  final ValueChanged<Strategy> onToggleStrategy;
   final ValueChanged<Goal> onOpenGoal;
   final VoidCallback onStartConversation;
   final VoidCallback onOpenGoals;
@@ -35,6 +39,42 @@ class TodayPage extends StatelessWidget {
 
   /// 由 AppShell 用 engine/today_setup 的判定结果构造的引导卡；无引导为 null。
   final Widget? setupCard;
+
+  Future<void> _confirmToggle(BuildContext context, Strategy strategy) async {
+    final completed = strategy.completed;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final tokens = AppTokens.of(dialogContext);
+        return AlertDialog(
+          backgroundColor: tokens.card,
+          title: Text(
+            completed ? '取消完成这条策略？' : '完成这条策略？',
+            style: AppTypography.sectionTitle.copyWith(color: tokens.ink),
+          ),
+          content: Text(
+            strategy.description,
+            style: AppTypography.body.copyWith(color: tokens.muted),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: tokens.sage,
+                foregroundColor: tokens.onDeepSage,
+              ),
+              child: Text(completed ? '取消完成' : '完成'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed == true) onToggleStrategy(strategy);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -148,9 +188,28 @@ class TodayPage extends StatelessWidget {
                     strategy: strategy,
                     goal: goal,
                     onTap: () => onOpenGoal(goal),
+                    onToggle: () => _confirmToggle(context, strategy),
                   ),
                 );
               }),
+            if (todayCompletedTasks.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xl),
+              _SectionHeader(title: '已完成'),
+              const SizedBox(height: AppSpacing.sm),
+              ...todayCompletedTasks.map((strategy) {
+                final goal = goalById[strategy.goalId];
+                if (goal == null) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: TodayTaskTile(
+                    strategy: strategy,
+                    goal: goal,
+                    onTap: () => onOpenGoal(goal),
+                    onToggle: () => _confirmToggle(context, strategy),
+                  ),
+                );
+              }),
+            ],
             const SizedBox(height: AppSpacing.xl),
             _SectionHeader(
               title: '进行中的目标',

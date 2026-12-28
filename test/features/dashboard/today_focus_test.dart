@@ -141,6 +141,25 @@ void main() {
     await provider.load();
     expect(provider.todayFocus!.strategy.id, 12);
   });
+
+  test('DashboardProvider.todayCompletedTasks 只含 active 目标的已完成策略', () async {
+    final repo = _ProviderRepo(
+      [
+        _goal(1, priority: 5),
+        _goal(2, status: GoalStatus.paused),
+        _goal(3, status: GoalStatus.completed),
+      ],
+      [
+        _strategy(11, goalId: 1, completed: true),
+        _strategy(12, goalId: 1),
+        _strategy(13, goalId: 2, completed: true),
+        _strategy(14, goalId: 3, completed: true),
+      ],
+    );
+    final provider = DashboardProvider(repository: repo, syncService: _NoopSync());
+    await provider.load();
+    expect(provider.todayCompletedTasks.map((s) => s.id), [11]);
+  });
 }
 
 class _ProviderRepo extends DashboardRepository {
