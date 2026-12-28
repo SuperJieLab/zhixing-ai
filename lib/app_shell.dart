@@ -11,6 +11,7 @@ import 'package:zhixing_ai/features/chat/chat_page.dart';
 import 'package:zhixing_ai/features/dashboard/goal_detail_page.dart';
 import 'package:zhixing_ai/features/dashboard/goals_page.dart';
 import 'package:zhixing_ai/features/dashboard/providers/dashboard_provider.dart';
+import 'package:zhixing_ai/features/dashboard/review_page.dart';
 import 'package:zhixing_ai/features/dashboard/today_page.dart';
 import 'package:zhixing_ai/features/dashboard/widgets/today_setup_card.dart';
 import 'package:zhixing_ai/features/model_manager/model_manage_page.dart';
@@ -159,10 +160,9 @@ class _AppShellState extends State<AppShell> with RouteAware {
           ),
           KeyedSubtree(
             key: const ValueKey('shell-page-review'),
-            child: const _ShellPlaceholder(
-              title: '回看',
-              hint: '洞察与历史对话',
-              icon: Icons.history_rounded,
+            child: ReviewPage(
+              state: _provider.state,
+              onStartConversation: _startNewConversation,
             ),
           ),
           KeyedSubtree(
