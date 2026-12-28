@@ -23,9 +23,9 @@ class _FakeDashboardRepository extends DashboardRepository {
         strategies = strategies ?? const [],
         patterns = patterns ?? const [];
 
-  final List<Goal> goals;
-  final List<Strategy> strategies;
-  final List<CrossPattern> patterns;
+  List<Goal> goals;
+  List<Strategy> strategies;
+  List<CrossPattern> patterns;
 
   @override
   Future<List<Goal>> getAllGoals() async => goals;
@@ -72,7 +72,60 @@ class _TrackingDashboardProvider extends DashboardProvider {
   }
 }
 
-Widget _app(_TrackingDashboardProvider provider, {ModelGateway? gateway}) {
+class _MutableDashboardProvider extends DashboardProvider {
+  _MutableDashboardProvider(this.repo)
+      : super(repository: repo, syncService: _NoopSyncService());
+
+  final _FakeDashboardRepository repo;
+}
+
+class _FlakyDashboardRepository extends DashboardRepository {
+  bool fail = true;
+
+  @override
+  Future<List<Goal>> getAllGoals() async {
+    if (fail) throw StateError('boom');
+    return [
+      Goal(
+        id: 2,
+        title: '恢复后的目标',
+        category: GoalCategory.career,
+        status: GoalStatus.active,
+        createdAt: DateTime(2026, 12, 1),
+        updatedAt: DateTime(2026, 12, 2),
+      ),
+    ];
+  }
+
+  @override
+  Future<List<Strategy>> getAllStrategies() async => const [];
+
+  @override
+  Future<List<CrossPattern>> getAllCrossPatterns() async => const [];
+}
+
+class _FlakyDashboardProvider extends DashboardProvider {
+  _FlakyDashboardProvider(this.repo)
+      : super(repository: repo, syncService: _NoopSyncService());
+
+  final _FlakyDashboardRepository repo;
+}
+
+class _RouteCounterObserver extends NavigatorObserver {
+  int pushes = 0;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    pushes++;
+    super.didPush(route, previousRoute);
+  }
+}
+
+Widget _app(
+  DashboardProvider provider, {
+  ModelGateway? gateway,
+  NavigatorObserver? observer,
+}) {
   return MultiProvider(
     providers: [
       Provider<ModelGateway>.value(value: gateway ?? FakeGateway()),
@@ -81,11 +134,20 @@ Widget _app(_TrackingDashboardProvider provider, {ModelGateway? gateway}) {
       ),
     ],
     child: MaterialApp(
-      navigatorObservers: [routeObserver],
+      navigatorObservers: [routeObserver, ?observer],
       home: AppShell(provider: provider),
     ),
   );
 }
+
+Goal _goal(int id, String title) => Goal(
+      id: id,
+      title: title,
+      category: GoalCategory.other,
+      status: GoalStatus.active,
+      createdAt: DateTime(2026, 12, 1),
+      updatedAt: DateTime(2026, 12, 2),
+    );
 
 void main() {
   setUpAll(() async {
@@ -93,15 +155,22 @@ void main() {
     await SettingsRepository.instance.initialize();
   });
 
-  testWidgets('AppShell：默认今天，四个一级入口都可切换', (tester) async {
+  testWidgets('AppShell：默认今天，四个一级入口都可切换且不新开 route',
+      (tester) async {
     final provider = _TrackingDashboardProvider();
-    await tester.pumpWidget(_app(provider));
+    final observer = _RouteCounterObserver();
+    await tester.pumpWidget(_app(provider, observer: observer));
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.byKey(const ValueKey('shell-page-today')), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      0,
+    );
     expect(find.text('职业转型'), findsWidgets);
     expect(provider.loadCalls, 1);
+    final pushesAfterBoot = observer.pushes;
 
     await tester.tap(find.byKey(const ValueKey('nav-goals')));
     await tester.pumpAndSettle();
@@ -110,6 +179,15 @@ void main() {
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       1,
     );
+    expect(observer.pushes, pushesAfterBoot, reason: '切 tab 不应新开 route');
+
+    await tester.tap(find.byKey(const ValueKey('nav-goals')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
+    expect(observer.pushes, pushesAfterBoot, reason: '重复点击已选 tab 应 no-op');
 
     await tester.tap(find.byKey(const ValueKey('nav-review')));
     await tester.pumpAndSettle();
@@ -122,6 +200,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nav-today')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('shell-page-today')), findsOneWidget);
+    expect(observer.pushes, pushesAfterBoot);
     expect(provider.loadCalls, 1, reason: '切 tab 不应重新创建或加载 provider');
   });
 
@@ -142,6 +221,58 @@ void main() {
     expect(provider.loadCalls, 2);
   });
 
+  testWidgets('AppShell：返回后同一 provider 的新数据同时出现在 Today/Goals/Review',
+      (tester) async {
+    final repo = _FakeDashboardRepository(
+      goals: [_goal(1, '旧目标')],
+      patterns: [
+        CrossPattern(
+          id: 1,
+          label: '旧洞察',
+          description: '旧',
+          detectedAt: DateTime(2026, 1, 1),
+        ),
+      ],
+    );
+    final provider = _MutableDashboardProvider(repo);
+    await tester.pumpWidget(_app(provider));
+    await tester.pumpAndSettle();
+    expect(find.text('旧目标'), findsWidgets);
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text('详情占位')),
+    ));
+    await tester.pumpAndSettle();
+    repo.goals = [_goal(2, '新目标')];
+    repo.patterns = [
+      CrossPattern(
+        id: 2,
+        label: '新洞察',
+        description: '新',
+        detectedAt: DateTime(2026, 1, 2),
+      ),
+    ];
+    navigator.pop();
+    await tester.pumpAndSettle();
+
+    expect(find.text('新目标'), findsWidgets);
+    expect(find.text('旧目标'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('nav-goals')));
+    await tester.pumpAndSettle();
+    expect(find.text('新目标'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('nav-review')));
+    await tester.pumpAndSettle();
+    expect(find.text('新洞察'), findsOneWidget);
+    expect(find.text('旧洞察'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('nav-today')));
+    await tester.pumpAndSettle();
+    expect(find.text('新目标'), findsWidgets);
+  });
+
   testWidgets('AppShell：本地模型 readiness failed 时 Today 显示去模型管理',
       (tester) async {
     final gateway = FakeGateway(
@@ -154,5 +285,22 @@ void main() {
 
     expect(find.text('本地模型还没准备好'), findsOneWidget);
     expect(find.text('去模型管理'), findsOneWidget);
+  });
+
+  testWidgets('Today 失败 → 重试真正调用 load 并恢复', (tester) async {
+    final repo = _FlakyDashboardRepository();
+    final provider = _FlakyDashboardProvider(repo);
+    await tester.pumpWidget(_app(provider));
+    await tester.pumpAndSettle();
+
+    expect(find.text('暂时无法读取目标'), findsOneWidget);
+    expect(find.text('恢复后的目标'), findsNothing);
+
+    repo.fail = false;
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('暂时无法读取目标'), findsNothing);
+    expect(find.text('恢复后的目标'), findsWidgets);
   });
 }

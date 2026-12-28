@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
+import 'package:zhixing_ai/core/data/repository/dashboard_repository.dart';
+import 'package:zhixing_ai/core/platform/sync_service.dart';
 import 'package:zhixing_ai/features/dashboard/engine/today_focus.dart';
+import 'package:zhixing_ai/features/dashboard/providers/dashboard_provider.dart';
 
 Goal _goal(
   int id, {
@@ -92,6 +95,20 @@ void main() {
       );
     });
 
+    test('已完成、已暂停、待确认目标都不参与今日焦点', () {
+      for (final status in [
+        GoalStatus.completed,
+        GoalStatus.paused,
+        GoalStatus.proposed,
+      ]) {
+        expect(
+          selectTodayFocus([_goal(1, status: status)], [_strategy(1)]),
+          isNull,
+          reason: status.name,
+        );
+      }
+    });
+
     test('待办列表只含活跃目标的未完成策略，并保持同一排序', () {
       final goals = [
         _goal(1, priority: 2),
@@ -108,4 +125,44 @@ void main() {
       expect(queue.map((s) => s.id), [12, 11]);
     });
   });
+
+  test('DashboardProvider.todayFocus 是 state 的派生值（load 后立即重算）', () async {
+    final repo = _ProviderRepo(
+      [_goal(1, priority: 1)],
+      [_strategy(11, goalId: 1, createdAt: DateTime(2026, 1, 2))],
+    );
+    final provider = DashboardProvider(repository: repo, syncService: _NoopSync());
+    await provider.load();
+    expect(provider.todayFocus!.strategy.id, 11);
+
+    repo.strategies = [
+      _strategy(12, goalId: 1, createdAt: DateTime(2026, 1, 1)),
+    ];
+    await provider.load();
+    expect(provider.todayFocus!.strategy.id, 12);
+  });
 }
+
+class _ProviderRepo extends DashboardRepository {
+  _ProviderRepo(this.goals, this.strategies);
+  List<Goal> goals;
+  List<Strategy> strategies;
+
+  @override
+  Future<List<Goal>> getAllGoals() async => goals;
+
+  @override
+  Future<List<Strategy>> getAllStrategies() async => strategies;
+
+  @override
+  Future<List<CrossPattern>> getAllCrossPatterns() async => const [];
+}
+
+class _NoopSync extends SyncService {
+  @override
+  Future<void> syncDashboard({
+    required List<Goal> goals,
+    required List<Strategy> strategies,
+  }) async {}
+}
+
