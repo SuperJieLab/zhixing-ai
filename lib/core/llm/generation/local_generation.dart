@@ -85,7 +85,6 @@ typedef ChatSessionFactory = Future<ChatSession> Function();
 /// 登记进自己的列表，增量喂法会有两份必然漂移的列表，只能靠游标 + 位置型补丁
 /// 对齐。重放后引擎不再持有权威副本——唯一真相源是业务的 `_messages`，
 /// 与云端（每轮现拼现发）同构。成本仅 N 次本地 `List.add`（零 RPC）。
-/// 无状态重放的完整约束见 `dev/RULES.md`（大模型与状态不变量）。
 class LocalGeneration implements ChatGeneration {
   final ChatSessionFactory _createSession;
 

@@ -53,5 +53,8 @@ app.*.map.json
 # Temporary native build artifacts
 /native/
 
-# 历史设计与技术笔记（仅本地归档，不随仓库分发；当前口径见 dev/）
+# 历史设计与技术笔记（仅本地归档，不随仓库分发）
 /docs/
+
+# 本地开发工作流工作区（仅本地保留，不随仓库分发）
+/dev/
