@@ -226,7 +226,7 @@ class StrategyBriefProvider {
   ///
   /// 同名洞察已存在 → 并入本次会话来源、刷新检测时间；否则新建。
   /// [CrossPattern.frequency] 与 [CrossPattern.sourceConvIds] 同义（= 发现它的
-  /// 会话数），故二者恒等——`CrossPatternCard` 的「跨 N 次对话发现」据此显示。
+  /// 会话数），故二者恒等——洞察卡的「跨 N 次对话发现」据此显示。
   Future<void> _upsertCrossPattern(CrossPattern pattern) async {
     try {
       final convId = _conversation.id;

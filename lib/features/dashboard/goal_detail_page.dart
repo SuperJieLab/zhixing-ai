@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
 import 'package:zhixing_ai/core/ui/theme.dart';
-import 'package:zhixing_ai/features/dashboard/widgets/goal_card.dart';
+import 'package:zhixing_ai/features/dashboard/goal_category_color.dart';
 
 class GoalDetailPage extends StatefulWidget {
   final Goal goal;
@@ -59,7 +59,7 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final catColor = GoalCard.categoryColor(widget.goal.category);
+    final catColor = goalCategoryColor(widget.goal.category);
     final completedCount = _strategies.where((s) => s.completed).length;
     final progress = _strategies.isEmpty
         ? 0.0
