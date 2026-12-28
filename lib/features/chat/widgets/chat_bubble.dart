@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:zhixing_ai/core/data/models/chat_models.dart';
-import 'package:zhixing_ai/core/ui/theme.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/features/chat/widgets/markdown_message_view.dart';
 import 'package:zhixing_ai/features/chat/widgets/thinking_panel.dart';
 
@@ -38,6 +38,7 @@ class ChatBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
     return Padding(
       // 气泡之间的间距：左右 16px，上下 6px
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -59,15 +60,14 @@ class ChatBubble extends StatelessWidget {
           // 条件为 true 时，[...] 里的内容才被展开到 children 列表中
           if (_isAI) ...[
             // CircleAvatar：圆形头像组件
-            const CircleAvatar(
+            CircleAvatar(
               radius: 16, // 半径 16px → 直径 32px
-              backgroundColor: AppTheme.primary, // 鼠尾草绿底色
+              backgroundColor: tokens.deepSage,
               child: Text(
                 'AI',
-                style: TextStyle(
-                  color: Colors.white,
+                style: AppTypography.label.copyWith(
+                  color: tokens.onDeepSage,
                   fontSize: 11,
-                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -82,16 +82,18 @@ class ChatBubble extends StatelessWidget {
           // Flexible 让气泡在空间不足时自动换行（防止长文本溢出屏幕）
           Flexible(
             child: Container(
-              // BoxConstraints 限制气泡的最大宽度为 260px
-              // 防止短消息气泡太窄、长消息气泡太宽
-              constraints: const BoxConstraints(maxWidth: 260),
+              key: ValueKey('chat-bubble-${_isAI ? 'ai' : 'user'}'),
+              // AI 用主要阅读宽度；用户消息仍保留受限气泡。
+              constraints: BoxConstraints(
+                maxWidth: _isAI ? double.infinity : 260,
+              ),
 
               // 内边距：水平 16px，垂直 12px
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
 
               decoration: BoxDecoration(
-                // AI：白色背景，用户：鼠尾草绿背景
-                color: _isAI ? Colors.white : AppTheme.primary,
+                color: _isAI ? tokens.card : tokens.sage,
+                border: _isAI ? Border.all(color: tokens.line) : null,
 
                 // 圆角：四个角分别控制
                 // AI：左下角更方（4px 圆角），其他三角 16px
@@ -132,21 +134,20 @@ class ChatBubble extends StatelessWidget {
                         MarkdownMessageView(
                           content: message.content,
                           isComplete: !isStreaming,
-                          baseStyle: const TextStyle(
-                            color: AppTheme.textPrimary,
+                          baseStyle: AppTypography.bodyLarge.copyWith(
+                            color: tokens.ink,
                             fontSize: 15,
-                            height: 1.5, // 行高 1.5 倍，增加可读性
+                            height: 1.5,
                           ),
                         ),
                       ],
                     )
                   : Text(
                       message.content,
-                      style: TextStyle(
-                        // 用户消息：白色文字
-                        color: Colors.white,
+                      style: AppTypography.bodyLarge.copyWith(
+                        color: tokens.onDeepSage,
                         fontSize: 15,
-                        height: 1.5, // 行高 1.5 倍，增加可读性
+                        height: 1.5,
                       ),
                     ),
             ),

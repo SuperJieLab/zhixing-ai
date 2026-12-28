@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:zhixing_ai/core/ui/theme.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 
 /// 对话页底部输入栏
 ///
@@ -87,8 +87,9 @@ class _ChatInputState extends State<ChatInput> {
     // 如果 onSend 为 null，什么都不发生
     widget.onSend?.call(text);
 
-    // 清空输入框
+    // 清空输入框；清空后发送按钮需要回到不可用状态。
     _controller.clear();
+    if (mounted) setState(() {});
   }
 
   /// 释放资源
@@ -103,17 +104,19 @@ class _ChatInputState extends State<ChatInput> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final canSend = _controller.text.trim().isNotEmpty;
     return Container(
       // 内边距：上 16、左右 16、下 8
       // 下边距较小，因为 SafeArea 会处理底部安全区域
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
 
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: tokens.card,
 
         // 顶部分隔线：区分输入栏和上面的消息列表
         border: Border(
-          top: BorderSide(color: Colors.grey.shade200),
+          top: BorderSide(color: tokens.line),
         ),
       ),
 
@@ -148,8 +151,8 @@ class _ChatInputState extends State<ChatInput> {
                   if (currentLength > 2500) {
                     return Text(
                       '$currentLength/$maxLength',
-                      style: const TextStyle(
-                        color: AppTheme.warning,
+                      style: TextStyle(
+                        color: tokens.danger,
                         fontSize: 12,
                       ),
                     );
@@ -157,19 +160,16 @@ class _ChatInputState extends State<ChatInput> {
                   return null;
                 },
 
-                // onSubmitted: 用户按键盘上的「完成」键触发
-                // (_) 表示不关心传入的字符串参数（因为 controller 已经持有）
+                onChanged: (_) => setState(() {}),
                 onSubmitted: (_) => _handleSubmit(),
 
                 decoration: InputDecoration(
                   hintText: '输入你的回答...',
-                  hintStyle: const TextStyle(
-                    color: AppTheme.textSecondary,
-                  ),
+                  hintStyle: TextStyle(color: tokens.muted),
 
                   // 背景色和填充
                   filled: true,
-                  fillColor: AppTheme.surface, // 暖白底色
+                  fillColor: tokens.paper,
 
                   // 内容内边距
                   contentPadding: const EdgeInsets.symmetric(
@@ -196,31 +196,31 @@ class _ChatInputState extends State<ChatInput> {
             // =========================================================
             widget.isThinking
                 ? Container(
-                    decoration: const BoxDecoration(
-                      color: AppTheme.error, // 柔和暗红，提示「中止」
+                    decoration: BoxDecoration(
+                      color: tokens.danger,
                       shape: BoxShape.circle,
                     ),
                     child: IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.stop_rounded,
-                        color: Colors.white,
+                        color: tokens.onDeepSage,
                         size: 20,
                       ),
                       onPressed: widget.onStop,
                     ),
                   )
                 : Container(
-                    decoration: const BoxDecoration(
-                      color: AppTheme.primary,
-                      shape: BoxShape.circle, // 圆形
+                    decoration: BoxDecoration(
+                      color: canSend ? tokens.sage : tokens.line,
+                      shape: BoxShape.circle,
                     ),
                     child: IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.send_rounded,
-                        color: Colors.white,
+                        color: canSend ? tokens.onDeepSage : tokens.muted,
                         size: 20,
                       ),
-                      onPressed: _handleSubmit,
+                      onPressed: canSend ? _handleSubmit : null,
                     ),
                   ),
           ],

@@ -66,6 +66,43 @@ void main() {
     expect(find.textContaining('正文答案', findRichText: true), findsOneWidget);
   });
 
+  testWidgets('390 宽视口下 AI 正文用主要阅读宽度、用户气泡仍受限', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: ChatBubble(
+          message: ChatMessage(
+            role: MessageRole.ai,
+            content: '这是一段比较长的 AI 回答，用来验证正文阅读宽度不再被固定限制在很窄的气泡里。',
+            round: 1,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final aiWidth = tester.getSize(find.byKey(const ValueKey('chat-bubble-ai'))).width;
+    expect(aiWidth, greaterThan(260));
+
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: ChatBubble(
+          message: ChatMessage(
+            role: MessageRole.user,
+            content: '这是一段比较长的用户消息，用来验证用户气泡仍然保持受限宽度。',
+            round: 1,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final userWidth = tester.getSize(find.byKey(const ValueKey('chat-bubble-user'))).width;
+    expect(userWidth, lessThanOrEqualTo(260));
+  });
+
   testWidgets('无思考段 → 不渲染思考区块', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(

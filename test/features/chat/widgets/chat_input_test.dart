@@ -86,4 +86,43 @@ void main() {
     // 断言：onSend 没有被调用
     expect(wasCalled, false);
   });
+
+  testWidgets('空白输入发送按钮 disabled，输入后启用，发送后清空并再次 disabled', (tester) async {
+    String? sent;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: ChatInput(onSend: (message) => sent = message)),
+    ));
+    IconButton sendButton() => tester.widget<IconButton>(
+          find.ancestor(
+            of: find.byIcon(Icons.send_rounded),
+            matching: find.byType(IconButton),
+          ),
+        );
+
+    expect(sendButton().onPressed, isNull);
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
+    expect(sendButton().onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), '你好');
+    await tester.pump();
+    expect(sendButton().onPressed, isNotNull);
+
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pump();
+    expect(sent, '你好');
+    expect(sendButton().onPressed, isNull);
+  });
+
+  testWidgets('isThinking 时显示停止按钮且调用 onStop', (tester) async {
+    var stopped = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: ChatInput(isThinking: true, onStop: () => stopped++)),
+    ));
+    expect(find.byIcon(Icons.send_rounded), findsNothing);
+    expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.stop_rounded));
+    await tester.pump();
+    expect(stopped, 1);
+  });
 }
