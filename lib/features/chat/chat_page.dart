@@ -379,7 +379,7 @@ class _ChatPageState extends State<ChatPage> {
                 style: FilledButton.styleFrom(
                   backgroundColor: tokens.sage,
                   foregroundColor: tokens.onDeepSage,
-                  minimumSize: const Size(0, 44),
+                  minimumSize: const Size(0, 48),
                 ),
                 icon: Icon(
                   cloudMode ? Icons.settings_outlined : Icons.download_outlined,
@@ -391,7 +391,7 @@ class _ChatPageState extends State<ChatPage> {
                 onPressed: onRetry,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: tokens.sage,
-                  minimumSize: const Size(0, 44),
+                  minimumSize: const Size(0, 48),
                 ),
                 icon: const Icon(Icons.refresh),
                 label: const Text('重试'),

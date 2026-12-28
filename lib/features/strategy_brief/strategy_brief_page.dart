@@ -71,6 +71,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
       appBar: AppBar(
         title: Text('分析结果'),
         leading: IconButton(
+          tooltip: '返回',
           icon: Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -119,7 +120,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                   onPressed: _returnToToday,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: tokens.sage,
-                    minimumSize: Size(0, 44),
+                    minimumSize: Size(0, 48),
                   ),
                   child: Text('回到今天'),
                 ),
@@ -147,7 +148,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                 style: FilledButton.styleFrom(
                   backgroundColor: tokens.sage,
                   foregroundColor: tokens.onDeepSage,
-                  minimumSize: Size(0, 44),
+                  minimumSize: Size(0, 48),
                 ),
                 icon: Icon(Icons.refresh),
                 label: Text('重试'),
@@ -157,7 +158,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                 onPressed: _returnToToday,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: tokens.sage,
-                  minimumSize: Size(0, 44),
+                  minimumSize: Size(0, 48),
                 ),
                 child: Text('回到今天'),
               ),
@@ -590,7 +591,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
             onPressed: _returnToToday,
             style: OutlinedButton.styleFrom(
               foregroundColor: tokens.sage,
-              minimumSize: Size(0, 44),
+              minimumSize: Size(0, 48),
             ),
             icon: Icon(Icons.wb_sunny_outlined),
             label: Text('回到今天'),

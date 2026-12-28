@@ -235,7 +235,10 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -251,7 +254,6 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
                   style: AppTypography.label.copyWith(color: tokens.ink),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
               if (widget.goal.deadline != null)
                 Text(
                   '截止: ${widget.goal.deadline}',

@@ -288,7 +288,6 @@ class _TodayHeader extends StatelessWidget {
                 foregroundColor: tokens.sage,
                 minimumSize: const Size(0, 48),
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                visualDensity: VisualDensity.compact,
               ),
             ),
           ],
