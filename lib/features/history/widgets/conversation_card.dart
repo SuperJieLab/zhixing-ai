@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:zhixing_ai/core/data/models/conversation.dart';
-import 'package:zhixing_ai/core/ui/theme.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 
 /// 历史对话卡片
 ///
 /// 展示话题标题、轮次数、相对时间、洞察摘要。
-/// 右侧收藏星标，支持左滑删除回调。
+/// 右侧有可读语义的收藏/删除按钮，同时保留左滑删除；两条删除路径共用同一确认。
 class ConversationCard extends StatelessWidget {
   final Conversation conversation;
   final VoidCallback onTap;
@@ -20,85 +20,113 @@ class ConversationCard extends StatelessWidget {
     required this.onDelete,
   });
 
+  Future<bool> _confirmDelete(BuildContext context) async {
+    final tokens = AppTokens.of(context);
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: tokens.card,
+        title: Text(
+          '删除对话',
+          style: AppTypography.sectionTitle.copyWith(color: tokens.ink),
+        ),
+        content: Text(
+          '确定删除「${conversation.topic}」的对话记录吗？',
+          style: AppTypography.body.copyWith(color: tokens.muted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            style: TextButton.styleFrom(foregroundColor: tokens.muted),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: tokens.danger),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final conv = conversation;
+    final tokens = AppTokens.of(context);
+    final favoriteLabel = conv.isFavorite ? '取消收藏' : '收藏';
 
     return Dismissible(
       key: Key('conversation_${conv.id}'),
       direction: DismissDirection.endToStart,
-      confirmDismiss: (_) async {
-        return await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('删除对话'),
-            content: Text('确定删除「${conv.topic}」的对话记录吗？'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('取消'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child:
-                    const Text('删除', style: TextStyle(color: Colors.red)),
-              ),
-            ],
-          ),
-        );
-      },
+      confirmDismiss: (_) => _confirmDelete(context),
       onDismissed: (_) => onDelete(),
       background: Container(
         alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        color: Colors.red.shade50,
-        child: const Icon(Icons.delete_outline, color: Colors.red),
+        padding: const EdgeInsets.only(right: AppSpacing.xl),
+        color: tokens.clayWash,
+        child: Icon(Icons.delete_outline, color: tokens.clayInk),
       ),
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: Color(0xFFE8E4DF), width: 0.5),
+      child: Material(
+        color: tokens.card,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: tokens.line, width: 0.5),
+              ),
             ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      conv.topic.isNotEmpty ? conv.topic : '新对话',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: AppTheme.textPrimary,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        conv.topic.isNotEmpty ? conv.topic : '新对话',
+                        style: AppTypography.bodyLarge.copyWith(
+                          color: tokens.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${conv.totalRounds} 轮对话 · ${_formatTime(conv.updatedAt)}',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppTheme.textSecondary,
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        '${conv.totalRounds} 轮对话 · ${_formatTime(conv.updatedAt)}',
+                        style: AppTypography.meta.copyWith(color: tokens.muted),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              GestureDetector(
-                onTap: onFavoriteToggle,
-                child: Icon(
-                  conv.isFavorite ? Icons.star : Icons.star_border,
-                  color: conv.isFavorite
-                      ? AppTheme.accent
-                      : AppTheme.textSecondary,
-                  size: 22,
+                IconButton(
+                  tooltip: favoriteLabel,
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  icon: Icon(
+                    conv.isFavorite ? Icons.star : Icons.star_border,
+                    color: conv.isFavorite ? tokens.clayInk : tokens.muted,
+                    size: 22,
+                  ),
+                  onPressed: onFavoriteToggle,
                 ),
-              ),
-            ],
+                IconButton(
+                  tooltip: '删除对话',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  icon: Icon(Icons.delete_outline, color: tokens.muted, size: 22),
+                  onPressed: () async {
+                    final confirmed = await _confirmDelete(context);
+                    if (confirmed && context.mounted) onDelete();
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),

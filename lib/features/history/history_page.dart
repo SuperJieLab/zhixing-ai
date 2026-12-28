@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
-import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/features/chat/chat_page.dart';
 import 'package:zhixing_ai/features/history/providers/history_provider.dart';
 import 'package:zhixing_ai/features/history/widgets/conversation_card.dart';
@@ -27,14 +26,15 @@ class HistoryPage extends StatefulWidget {
 class _HistoryPageState extends State<HistoryPage> {
   @override
   Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
     return ChangeNotifierProvider(
       create: (_) => widget.provider ?? (HistoryProvider()..loadAll()),
       child: Consumer<HistoryProvider>(
         builder: (_, provider, _) {
           return Scaffold(
-            backgroundColor: AppTheme.background,
+            backgroundColor: tokens.paper,
             appBar: AppBar(
-              backgroundColor: AppTheme.background,
+              backgroundColor: tokens.paper,
               surfaceTintColor: Colors.transparent,
               title: Text(
                 provider.conversations.isNotEmpty
@@ -51,8 +51,8 @@ class _HistoryPageState extends State<HistoryPage> {
 
   Widget _buildBody(HistoryProvider provider) {
     if (provider.isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppTheme.primary),
+      return Center(
+        child: CircularProgressIndicator(color: AppTokens.of(context).sage),
       );
     }
 
@@ -102,20 +102,21 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   Widget _buildErrorView(HistoryProvider provider) {
+    final tokens = AppTokens.of(context);
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(AppSpacing.xxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.storage_outlined, size: 64, color: AppTheme.error),
-            const SizedBox(height: 16),
+            Icon(Icons.error_outline, size: 64, color: tokens.danger),
+            const SizedBox(height: AppSpacing.lg),
             Text(
               provider.error ?? '加载失败',
-              style: const TextStyle(fontSize: 16, color: AppTheme.textPrimary),
+              style: AppTypography.bodyLarge.copyWith(color: tokens.ink),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
             ElevatedButton.icon(
               onPressed: () => provider.retry(),
               icon: const Icon(Icons.refresh),
@@ -133,18 +134,18 @@ class _HistoryPageState extends State<HistoryPage> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.history, size: 48, color: AppTheme.textSecondary),
-          const SizedBox(height: 16),
+          Icon(Icons.history, size: 48, color: tokens.muted),
+          const SizedBox(height: AppSpacing.lg),
           Text(
             '还没有对话记录',
-            style: Theme.of(context).textTheme.titleMedium,
+            style: AppTypography.sectionTitle.copyWith(color: tokens.ink),
           ),
-          const SizedBox(height: 8),
-          const Text(
+          const SizedBox(height: AppSpacing.sm),
+          Text(
             '开始第一次探索吧',
-            style: TextStyle(color: AppTheme.textSecondary),
+            style: AppTypography.body.copyWith(color: tokens.muted),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           FilledButton(
             onPressed: () {
               Navigator.push(
@@ -160,7 +161,7 @@ class _HistoryPageState extends State<HistoryPage> {
             style: FilledButton.styleFrom(
               backgroundColor: tokens.sage,
               foregroundColor: tokens.onDeepSage,
-              minimumSize: const Size(0, 44),
+              minimumSize: const Size(0, 48),
             ),
             child: const Text('开始第一次对话'),
           ),

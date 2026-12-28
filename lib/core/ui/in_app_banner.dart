@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'app_tokens.dart';
+
 /// 应用内推送横幅（顶部浮层）
 ///
 /// 通过 [Overlay] 在屏幕顶部滑出一个独立卡片：盖在主视图之上、**不挤压**主视图
 /// （区别于 SnackBar 从底部上滑、MaterialBanner 会把内容顶下去）。
-/// 多个推送到达时排队依次展示；点击或 4s 后自动消失。
+/// 多个推送到达时排队依次展示；点击正文区域或关闭按钮都 dismiss，4s 后自动消失。
 class InAppBanner {
   InAppBanner._();
 
@@ -74,17 +76,40 @@ class _TopBannerState extends State<_TopBanner>
     end: Offset.zero,
   ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic));
   Timer? _timer;
+  bool _started = false;
+  bool _reduceMotion = false;
+  bool _dismissed = false;
 
   @override
   void initState() {
     super.initState();
-    _ctrl.forward();
     _timer = Timer(const Duration(seconds: 4), dismiss);
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) {
+      _ctrl.value = 1;
+    } else {
+      _ctrl.forward();
+    }
+  }
+
   void dismiss() {
+    if (_dismissed) return;
+    _dismissed = true;
     _timer?.cancel();
-    _ctrl.reverse().then((_) => widget.onDismiss());
+    if (_reduceMotion) {
+      widget.onDismiss();
+      return;
+    }
+    _ctrl.reverse().then((_) {
+      if (mounted) widget.onDismiss();
+    });
   }
 
   @override
@@ -96,9 +121,9 @@ class _TopBannerState extends State<_TopBanner>
 
   @override
   Widget build(BuildContext context) {
-    const background = Color(0xFFF2F2F7);
-    const titleColor = Color(0xFF1C1C1E);
-    const bodyColor = Color(0xFF636366);
+    final tokens = AppTokens.of(context);
+    final label =
+        widget.body.isEmpty ? widget.title : '${widget.title}，${widget.body}';
 
     return Positioned(
       top: 0,
@@ -109,96 +134,110 @@ class _TopBannerState extends State<_TopBanner>
         bottom: false,
         child: SlideTransition(
           position: _slide,
-          child: GestureDetector(
-            onTap: dismiss,
-            behavior: HitTestBehavior.translucent,
-            child: Container(
-              margin: const EdgeInsets.fromLTRB(10, 6, 10, 0),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: background,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.12),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                    spreadRadius: -2,
-                  ),
-                ],
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.notifications_none,
-                      size: 20,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: titleColor,
-                            height: 1.25,
-                            decoration: TextDecoration.none,
-                          ),
-                        ),
-                        if (widget.body.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              widget.body,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w400,
-                                color: bodyColor,
-                                height: 1.3,
-                                decoration: TextDecoration.none,
-                              ),
+          child: Container(
+            margin: const EdgeInsets.only(
+              left: AppSpacing.sm,
+              top: AppSpacing.xs,
+              right: AppSpacing.sm,
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.md,
+            ),
+            decoration: BoxDecoration(
+              color: tokens.card,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: tokens.line),
+              boxShadow: [
+                BoxShadow(
+                  color: tokens.ink.withValues(alpha: 0.12),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                  spreadRadius: -2,
+                ),
+              ],
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    label: label,
+                    excludeSemantics: true,
+                    onTap: dismiss,
+                    child: GestureDetector(
+                      onTap: dismiss,
+                      behavior: HitTestBehavior.opaque,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: tokens.sage,
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                            ),
+                            child: Icon(
+                              Icons.notifications_none,
+                              size: 20,
+                              color: tokens.onDeepSage,
                             ),
                           ),
-                      ],
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.body.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: tokens.ink,
+                                    height: 1.25,
+                                  ),
+                                ),
+                                if (widget.body.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      top: AppSpacing.xs,
+                                    ),
+                                    child: Text(
+                                      widget.body,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.meta.copyWith(
+                                        color: tokens.muted,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: dismiss,
-                    behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.close,
-                        size: 14,
-                        color: Color(0xFF8E8E93),
-                      ),
-                    ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                IconButton(
+                  tooltip: '关闭横幅',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
                   ),
-                ],
-              ),
+                  style: IconButton.styleFrom(
+                    backgroundColor: tokens.sageWash,
+                  ),
+                  color: tokens.muted,
+                  iconSize: 18,
+                  icon: const Icon(Icons.close),
+                  onPressed: dismiss,
+                ),
+              ],
             ),
           ),
         ),

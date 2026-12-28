@@ -19,7 +19,7 @@ void main() {
       // 页面应该不崩溃，并显示 storage icon + 重试按钮
       expect(find.byType(HistoryPage), findsOneWidget);
       expect(find.text('重试'), findsOneWidget);
-      expect(find.byIcon(Icons.storage_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.error_outline), findsOneWidget);
       expect(find.textContaining('存储空间'), findsNothing);
       expect(find.textContaining('无法加载对话记录'), findsOneWidget);
     });
