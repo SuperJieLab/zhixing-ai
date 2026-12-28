@@ -59,6 +59,14 @@ class _TrackingDashboardProvider extends DashboardProvider {
                 updatedAt: DateTime(2026, 12, 2),
               ),
             ],
+            strategies: [
+              Strategy(
+                id: 101,
+                goalId: 1,
+                description: '给做产品的朋友发消息',
+                createdAt: DateTime(2026, 12, 1),
+              ),
+            ],
           ),
           syncService: _NoopSyncService(),
         );
@@ -73,10 +81,8 @@ class _TrackingDashboardProvider extends DashboardProvider {
 }
 
 class _MutableDashboardProvider extends DashboardProvider {
-  _MutableDashboardProvider(this.repo)
+  _MutableDashboardProvider(_FakeDashboardRepository repo)
       : super(repository: repo, syncService: _NoopSyncService());
-
-  final _FakeDashboardRepository repo;
 }
 
 class _FlakyDashboardRepository extends DashboardRepository {
@@ -98,7 +104,17 @@ class _FlakyDashboardRepository extends DashboardRepository {
   }
 
   @override
-  Future<List<Strategy>> getAllStrategies() async => const [];
+  Future<List<Strategy>> getAllStrategies() async {
+    if (fail) return const [];
+    return [
+      Strategy(
+        id: 301,
+        goalId: 2,
+        description: '恢复后的策略',
+        createdAt: DateTime(2026, 12, 1),
+      ),
+    ];
+  }
 
   @override
   Future<List<CrossPattern>> getAllCrossPatterns() async => const [];
@@ -225,6 +241,14 @@ void main() {
       (tester) async {
     final repo = _FakeDashboardRepository(
       goals: [_goal(1, '旧目标')],
+      strategies: [
+        Strategy(
+          id: 201,
+          goalId: 1,
+          description: '旧策略',
+          createdAt: DateTime(2026, 12, 1),
+        ),
+      ],
       patterns: [
         CrossPattern(
           id: 1,
@@ -245,6 +269,14 @@ void main() {
     ));
     await tester.pumpAndSettle();
     repo.goals = [_goal(2, '新目标')];
+    repo.strategies = [
+      Strategy(
+        id: 202,
+        goalId: 2,
+        description: '新策略',
+        createdAt: DateTime(2026, 12, 2),
+      ),
+    ];
     repo.patterns = [
       CrossPattern(
         id: 2,

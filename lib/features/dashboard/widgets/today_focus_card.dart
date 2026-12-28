@@ -1,21 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
-import 'package:zhixing_ai/features/dashboard/engine/today_focus.dart';
 
 /// 今天页的主卡片：显示今日焦点、所属目标、截止日期与下一步。
 class TodayFocusCard extends StatelessWidget {
-  const TodayFocusCard({super.key, required this.focus, this.onTap});
+  const TodayFocusCard({
+    super.key,
+    required this.goal,
+    required this.strategy,
+    this.onTap,
+  });
 
-  final TodayFocus focus;
+  final Goal goal;
+  final Strategy strategy;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final goal = focus.goal;
-    final strategy = focus.strategy;
     final deadline = goal.deadline;
-    final hasDeadline = deadline != null && deadline.isNotEmpty;
+    final hasDeadline = deadline != null && DateTime.tryParse(deadline) != null;
     final hasNextStep =
         strategy.nextStep != null && strategy.nextStep!.isNotEmpty;
 

@@ -33,12 +33,15 @@ void main() {
       final goal = _goal();
       final strategy = _strategy();
       final state = DashboardState(goals: [goal], strategies: [strategy]);
+      final focus = selectTodayFocus(state.goals, state.strategies);
       Goal? opened;
       await tester.pumpWidget(MaterialApp(
         theme: AppTheme.lightTheme,
         home: TodayPage(
           state: state,
-          todayFocus: selectTodayFocus(state.goals, state.strategies),
+          focusGoal: focus?.goal,
+          focusStrategy: focus?.strategy,
+          todayTasks: pendingStrategiesForToday(state.goals, state.strategies),
           onOpenGoal: (g) => opened = g,
           onStartConversation: () {},
           onOpenGoals: () {},
@@ -71,7 +74,9 @@ void main() {
         theme: AppTheme.lightTheme,
         home: TodayPage(
           state: DashboardState(error: 'boom'),
-          todayFocus: null,
+          focusGoal: null,
+          focusStrategy: null,
+          todayTasks: const [],
           onOpenGoal: (_) {},
           onStartConversation: () {},
           onOpenGoals: () {},
@@ -86,13 +91,37 @@ void main() {
       expect(retried, 1);
     });
 
+    testWidgets('非法截止日期不显示成“截止 …”', (tester) async {
+      final goal = _goal()..deadline = 'not-a-date';
+      final strategy = _strategy();
+      final state = DashboardState(goals: [goal], strategies: [strategy]);
+      final focus = selectTodayFocus(state.goals, state.strategies);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: TodayPage(
+          state: state,
+          focusGoal: focus?.goal,
+          focusStrategy: focus?.strategy,
+          todayTasks: pendingStrategiesForToday(state.goals, state.strategies),
+          onOpenGoal: (_) {},
+          onStartConversation: () {},
+          onOpenGoals: () {},
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('截止 not-a-date'), findsNothing);
+      expect(find.text('职业转型'), findsWidgets);
+    });
+
     testWidgets('无待办时给出开始第一次对话的主行动', (tester) async {
       var started = false;
       await tester.pumpWidget(MaterialApp(
         theme: AppTheme.lightTheme,
         home: TodayPage(
           state: DashboardState(),
-          todayFocus: null,
+          focusGoal: null,
+          focusStrategy: null,
+          todayTasks: const [],
           onOpenGoal: (_) {},
           onStartConversation: () => started = true,
           onOpenGoals: () {},

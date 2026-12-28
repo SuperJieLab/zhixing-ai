@@ -19,7 +19,7 @@ class TodayTaskTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final deadline = goal.deadline;
-    final meta = deadline != null && deadline.isNotEmpty
+    final meta = deadline != null && DateTime.tryParse(deadline) != null
         ? '${goal.title} · 截止 $deadline'
         : goal.title;
 

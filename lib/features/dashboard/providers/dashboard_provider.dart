@@ -10,7 +10,7 @@ import 'package:zhixing_ai/features/dashboard/engine/today_focus.dart';
 /// 数据从 [DashboardRepository] 读取，通过 [load()] 从 DB 刷新。
 /// 状态变更（完成/暂停/恢复）通过 [toggleGoalStatus] / [toggleStrategy] 写入 DB 后重新加载。
 ///
-/// 分层：只依赖 repository / models / core，不感知 engine 层。
+/// 分层：依赖 repository / models / core 与 engine 纯规则；不感知 UI / llm。
 /// 消费方：AppShell（唯一持有者）；Today/Goals/Review 只读同一份 state。
 
 class DashboardState {
@@ -27,11 +27,6 @@ class DashboardState {
     this.isLoading = false,
     this.error,
   });
-
-  int get activeGoalCount =>
-      goals.where((g) => g.status == GoalStatus.active).length;
-  int get pendingStrategyCount => strategies.where((s) => !s.completed).length;
-  int get patternCount => crossPatterns.length;
 
   DashboardState copyWith({
     List<Goal>? goals,
@@ -67,6 +62,10 @@ class DashboardProvider {
   TodayFocus? get todayFocus {
     return selectTodayFocus(_state.goals, _state.strategies);
   }
+
+  /// 「接下来」的待办队列；与今日焦点共用 engine 的同一排序规则。
+  List<Strategy> get todayTasks =>
+      pendingStrategiesForToday(_state.goals, _state.strategies);
 
   final List<void Function(DashboardState)> _listeners = [];
 

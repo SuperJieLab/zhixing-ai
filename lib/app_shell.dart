@@ -8,6 +8,7 @@ import 'package:zhixing_ai/core/platform/sync_service.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/core/ui/route_observer.dart';
 import 'package:zhixing_ai/features/chat/chat_page.dart';
+import 'package:zhixing_ai/features/dashboard/engine/today_setup.dart';
 import 'package:zhixing_ai/features/dashboard/goal_detail_page.dart';
 import 'package:zhixing_ai/features/dashboard/goals_page.dart';
 import 'package:zhixing_ai/features/dashboard/providers/dashboard_provider.dart';
@@ -125,18 +126,32 @@ class _AppShellState extends State<AppShell> with RouteAware {
           readiness: readiness,
           chatCloudMode: SettingsRepository.instance.chatCloudMode,
         );
+        final setupCard = switch (setupKind) {
+          TodaySetupKind.none => null,
+          TodaySetupKind.localModel => TodaySetupCard(
+              localSetup: true,
+              onOpenModelManager: _openModelManager,
+              onOpenSettings: _openSettings,
+            ),
+          TodaySetupKind.cloudConfig => TodaySetupCard(
+              localSetup: false,
+              onOpenModelManager: _openModelManager,
+              onOpenSettings: _openSettings,
+            ),
+        };
+        final focus = _provider.todayFocus;
         return TodayPage(
           state: _provider.state,
-          todayFocus: _provider.todayFocus,
+          focusGoal: focus?.goal,
+          focusStrategy: focus?.strategy,
+          todayTasks: _provider.todayTasks,
           onOpenGoal: _openGoal,
           onStartConversation: _startNewConversation,
           onOpenGoals: _openGoals,
           onRetry: () {
             _provider.load();
           },
-          setupKind: setupKind,
-          onOpenModelManager: _openModelManager,
-          onOpenSettings: _openSettings,
+          setupCard: setupCard,
         );
       },
     );

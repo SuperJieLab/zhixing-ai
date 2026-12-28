@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
-import 'package:zhixing_ai/features/dashboard/engine/today_focus.dart';
 import 'package:zhixing_ai/features/dashboard/providers/dashboard_provider.dart';
 import 'package:zhixing_ai/features/dashboard/widgets/today_focus_card.dart';
 import 'package:zhixing_ai/features/dashboard/widgets/today_goal_tile.dart';
-import 'package:zhixing_ai/features/dashboard/widgets/today_setup_card.dart';
 import 'package:zhixing_ai/features/dashboard/widgets/today_task_tile.dart';
 
 /// 方向 A 的「今天」页：今日焦点 → 接下来 → 进行中的目标。
@@ -16,25 +14,27 @@ class TodayPage extends StatelessWidget {
   const TodayPage({
     super.key,
     required this.state,
-    required this.todayFocus,
+    required this.focusGoal,
+    required this.focusStrategy,
+    required this.todayTasks,
     required this.onOpenGoal,
     required this.onStartConversation,
     required this.onOpenGoals,
     this.onRetry,
-    this.setupKind = TodaySetupKind.none,
-    this.onOpenModelManager,
-    this.onOpenSettings,
+    this.setupCard,
   });
 
   final DashboardState state;
-  final TodayFocus? todayFocus;
+  final Goal? focusGoal;
+  final Strategy? focusStrategy;
+  final List<Strategy> todayTasks;
   final ValueChanged<Goal> onOpenGoal;
   final VoidCallback onStartConversation;
   final VoidCallback onOpenGoals;
   final VoidCallback? onRetry;
-  final TodaySetupKind setupKind;
-  final VoidCallback? onOpenModelManager;
-  final VoidCallback? onOpenSettings;
+
+  /// 由 AppShell 用 engine/today_setup 的判定结果构造的引导卡；无引导为 null。
+  final Widget? setupCard;
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +99,7 @@ class TodayPage extends StatelessWidget {
     for (final g in activeGoals) {
       if (g.id != null) goalById[g.id!] = g;
     }
-    final pending = pendingStrategiesForToday(state.goals, state.strategies);
+    final pending = todayTasks;
 
     return Scaffold(
       backgroundColor: tokens.paper,
@@ -115,18 +115,15 @@ class TodayPage extends StatelessWidget {
           children: [
             _TodayHeader(onStartConversation: onStartConversation),
             const SizedBox(height: AppSpacing.xxl),
-            if (setupKind != TodaySetupKind.none) ...[
-              TodaySetupCard(
-                kind: setupKind,
-                onOpenModelManager: onOpenModelManager,
-                onOpenSettings: onOpenSettings,
-              ),
+            if (setupCard != null) ...[
+              setupCard!,
               const SizedBox(height: AppSpacing.lg),
             ],
-            if (todayFocus != null)
+            if (focusGoal != null && focusStrategy != null)
               TodayFocusCard(
-                focus: todayFocus!,
-                onTap: () => onOpenGoal(todayFocus!.goal),
+                goal: focusGoal!,
+                strategy: focusStrategy!,
+                onTap: () => onOpenGoal(focusGoal!),
               )
             else
               _NoFocusCard(
@@ -288,6 +285,15 @@ class _NoFocusCard extends StatelessWidget {
               minimumSize: const Size(0, 44),
             ),
             child: const Text('开始第一次对话'),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          TextButton(
+            onPressed: onOpenGoals,
+            style: TextButton.styleFrom(
+              foregroundColor: tokens.sage,
+              minimumSize: const Size(0, 44),
+            ),
+            child: const Text('看看我的目标'),
           ),
         ],
       ),
