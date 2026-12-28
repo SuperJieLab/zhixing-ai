@@ -5,6 +5,7 @@ import 'package:zhixing_ai/features/dashboard/engine/today_focus.dart';
 import 'package:zhixing_ai/features/dashboard/providers/dashboard_provider.dart';
 import 'package:zhixing_ai/features/dashboard/widgets/today_focus_card.dart';
 import 'package:zhixing_ai/features/dashboard/widgets/today_goal_tile.dart';
+import 'package:zhixing_ai/features/dashboard/widgets/today_setup_card.dart';
 import 'package:zhixing_ai/features/dashboard/widgets/today_task_tile.dart';
 
 /// 方向 A 的「今天」页：今日焦点 → 接下来 → 进行中的目标。
@@ -20,6 +21,9 @@ class TodayPage extends StatelessWidget {
     required this.onStartConversation,
     required this.onOpenGoals,
     this.onRetry,
+    this.setupKind = TodaySetupKind.none,
+    this.onOpenModelManager,
+    this.onOpenSettings,
   });
 
   final DashboardState state;
@@ -28,6 +32,9 @@ class TodayPage extends StatelessWidget {
   final VoidCallback onStartConversation;
   final VoidCallback onOpenGoals;
   final VoidCallback? onRetry;
+  final TodaySetupKind setupKind;
+  final VoidCallback? onOpenModelManager;
+  final VoidCallback? onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -108,6 +115,14 @@ class TodayPage extends StatelessWidget {
           children: [
             _TodayHeader(onStartConversation: onStartConversation),
             const SizedBox(height: AppSpacing.xxl),
+            if (setupKind != TodaySetupKind.none) ...[
+              TodaySetupCard(
+                kind: setupKind,
+                onOpenModelManager: onOpenModelManager,
+                onOpenSettings: onOpenSettings,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             if (todayFocus != null)
               TodayFocusCard(
                 focus: todayFocus!,

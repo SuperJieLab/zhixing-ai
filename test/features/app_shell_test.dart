@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zhixing_ai/app_shell.dart';
 import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
 import 'package:zhixing_ai/core/data/repository/dashboard_repository.dart';
+import 'package:zhixing_ai/core/data/repository/settings_repository.dart';
+import 'package:zhixing_ai/core/llm/engine/active_model_manager.dart';
+import 'package:zhixing_ai/core/model_gateway.dart' show LlmReadiness, ModelGateway;
 import 'package:zhixing_ai/core/platform/sync_service.dart';
 import 'package:zhixing_ai/core/ui/route_observer.dart';
 import 'package:zhixing_ai/features/dashboard/providers/dashboard_provider.dart';
+
+import '../support/fake_llm.dart';
 
 class _FakeDashboardRepository extends DashboardRepository {
   _FakeDashboardRepository({
@@ -65,14 +72,27 @@ class _TrackingDashboardProvider extends DashboardProvider {
   }
 }
 
-Widget _app(_TrackingDashboardProvider provider) {
-  return MaterialApp(
-    navigatorObservers: [routeObserver],
-    home: AppShell(provider: provider),
+Widget _app(_TrackingDashboardProvider provider, {ModelGateway? gateway}) {
+  return MultiProvider(
+    providers: [
+      Provider<ModelGateway>.value(value: gateway ?? FakeGateway()),
+      ChangeNotifierProvider<ActiveModelManager>.value(
+        value: ActiveModelManager(),
+      ),
+    ],
+    child: MaterialApp(
+      navigatorObservers: [routeObserver],
+      home: AppShell(provider: provider),
+    ),
   );
 }
 
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await SettingsRepository.instance.initialize();
+  });
+
   testWidgets('AppShell：默认今天，四个一级入口都可切换', (tester) async {
     final provider = _TrackingDashboardProvider();
     await tester.pumpWidget(_app(provider));
@@ -120,5 +140,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(provider.loadCalls, 2);
+  });
+
+  testWidgets('AppShell：本地模型 readiness failed 时 Today 显示去模型管理',
+      (tester) async {
+    final gateway = FakeGateway(
+      llm: FakeLlm()..markReadiness(LlmReadiness.failed(StateError('missing'))),
+    );
+    await tester.pumpWidget(
+      _app(_TrackingDashboardProvider(), gateway: gateway),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('本地模型还没准备好'), findsOneWidget);
+    expect(find.text('去模型管理'), findsOneWidget);
   });
 }

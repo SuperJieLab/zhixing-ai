@@ -66,6 +66,27 @@ void main() {
       expect(opened?.id, 1);
     });
 
+    testWidgets('加载失败时显示重试，点击触发 onRetry', (tester) async {
+      var retried = 0;
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: TodayPage(
+          state: DashboardState(error: 'boom'),
+          todayFocus: null,
+          onOpenGoal: (_) {},
+          onStartConversation: () {},
+          onOpenGoals: () {},
+          onRetry: () => retried++,
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('暂时无法读取目标'), findsOneWidget);
+      await tester.tap(find.text('重试'));
+      await tester.pump();
+      expect(retried, 1);
+    });
+
     testWidgets('无待办时给出开始第一次对话的主行动', (tester) async {
       var started = false;
       await tester.pumpWidget(MaterialApp(
