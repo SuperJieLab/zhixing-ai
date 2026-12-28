@@ -5,7 +5,6 @@ import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/features/dashboard/engine/today_focus.dart';
 import 'package:zhixing_ai/features/dashboard/providers/dashboard_provider.dart';
 import 'package:zhixing_ai/features/dashboard/today_page.dart';
-import 'package:zhixing_ai/features/dashboard/widgets/dashboard_header.dart';
 import 'package:zhixing_ai/features/dashboard/widgets/today_focus_card.dart';
 
 Goal _goal() => Goal(
@@ -59,7 +58,7 @@ void main() {
       expect(find.textContaining('给做产品的朋友发消息'), findsWidgets);
       expect(find.textContaining('截止 2027-01-31'), findsWidgets);
       expect(find.textContaining('先约第一位'), findsWidgets);
-      expect(find.byType(DashboardHeader), findsNothing);
+      expect(find.text('活跃目标'), findsNothing);
 
       await tester.tap(find.byType(TodayFocusCard));
       await tester.pump();

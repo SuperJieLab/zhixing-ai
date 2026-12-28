@@ -20,7 +20,7 @@ import 'package:zhixing_ai/features/settings/settings_page.dart';
 
 /// 应用根页壳：四项一级入口与共享的 DashboardProvider。
 ///
-/// 数据 owner 从 DashboardPage 上移到这里：今天 / 目标 / 回看展示同一份
+/// 数据 owner 从原 DashboardPage 上移到这里：今天 / 目标 / 回看展示同一份
 /// `DashboardState`，返回时由壳统一 `load()`，页面不各自创建 provider。
 class AppShell extends StatefulWidget {
   const AppShell({super.key, this.provider});

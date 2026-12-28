@@ -11,7 +11,7 @@ import 'package:zhixing_ai/features/dashboard/engine/today_focus.dart';
 /// 状态变更（完成/暂停/恢复）通过 [toggleGoalStatus] / [toggleStrategy] 写入 DB 后重新加载。
 ///
 /// 分层：只依赖 repository / models / core，不感知 engine 层。
-/// 消费方：DashboardPage（唯一），不跨 feature 共享。
+/// 消费方：AppShell（唯一持有者）；Today/Goals/Review 只读同一份 state。
 
 class DashboardState {
   final List<Goal> goals;
