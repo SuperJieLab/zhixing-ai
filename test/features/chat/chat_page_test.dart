@@ -1,10 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zhixing_ai/core/data/conversation_service.dart';
+import 'package:zhixing_ai/core/data/models/chat_models.dart';
+import 'package:zhixing_ai/core/data/models/conversation.dart';
+import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
+import 'package:zhixing_ai/core/data/repository/dashboard_repository.dart';
 import 'package:zhixing_ai/core/data/repository/settings_repository.dart';
 import 'package:zhixing_ai/core/model_gateway.dart';
 import 'package:zhixing_ai/features/chat/chat_page.dart';
+import 'package:zhixing_ai/features/chat/providers/chat_provider.dart';
 import 'package:zhixing_ai/features/strategy_brief/strategy_brief_page.dart';
 
 import '../../support/fake_llm.dart';
@@ -15,6 +23,25 @@ import '../../support/fake_llm.dart';
 /// ModelGateway 透传）表达，页面据此切换 loading / 错误 / 正常视图。
 /// 本文件把 [FakeGateway] 注入 Provider 树，走默认 provider 构造路径，
 /// 分别构造「就绪 → 正常视图」与「ensure 失败 → 错误视图」两种场景。
+
+class _NoopConversationService extends ConversationService {
+  @override
+  Future<void> saveMessages(
+      int conversationId, List<ChatMessage> messages) async {}
+}
+
+class _EmptyDashboardRepo extends DashboardRepository {
+  @override
+  Future<List<Goal>> getActiveGoals() async => const [];
+}
+
+Conversation _emptyConversation() => Conversation(
+      id: 1,
+      topic: '滚动',
+      messages: <ChatMessage>[],
+      createdAt: DateTime(2026, 1, 1),
+      updatedAt: DateTime(2026, 1, 1),
+    );
 
 void main() {
   // ChatPage 内部创建 ChatProvider，须先初始化 SettingsRepository
@@ -93,5 +120,84 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(StrategyBriefPage), findsOneWidget);
+  });
+
+  testWidgets('ChatPage 流式增长时贴底跟随，上滑不被拉回，回底后恢复', (tester) async {
+    tester.view.physicalSize = const Size(390, 420);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final llm = FakeLlm()..ready = true;
+    llm.markReadiness(const LlmReadiness.ready());
+    final gateway = FakeGateway(llm: llm);
+    final controller = StreamController<String>();
+    addTearDown(controller.close);
+    llm.onConverse = (_) => controller.stream;
+    final provider = ChatProvider(
+      topic: '滚动',
+      conversation: _emptyConversation(),
+      conversationService: _NoopConversationService(),
+      dashboardRepo: _EmptyDashboardRepo(),
+      gateway: gateway,
+    );
+    await tester.pumpWidget(Provider<ModelGateway>.value(
+      value: gateway,
+      child: MaterialApp(
+        home: ChatPage(
+          topic: '滚动',
+          providerFactory: ({required String topic, Conversation? conversation}) =>
+              provider,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '开始');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pump(const Duration(milliseconds: 20));
+
+    ScrollableState scrollState() => tester.state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+
+    for (var i = 0; i < 16; i++) {
+      controller.add('第 $i 段：这是一段较长的流式回答，用它来撑出可滚动的高度。\n');
+      await tester.pump(const Duration(milliseconds: 15));
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    final position = scrollState().position;
+    expect(position.maxScrollExtent, greaterThan(100));
+    expect(position.pixels, closeTo(position.maxScrollExtent, 2));
+
+    await tester.drag(find.byType(ListView), const Offset(0, 220));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    final afterDrag = position.pixels;
+    expect(afterDrag, lessThan(position.maxScrollExtent - 30));
+
+    for (var i = 0; i < 8; i++) {
+      controller.add('更多流式内容，不应把正在上滑阅读的用户拉回底部。\n');
+      await tester.pump(const Duration(milliseconds: 15));
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(position.pixels, closeTo(afterDrag, 2));
+
+    await tester.drag(find.byType(ListView), const Offset(0, -10000));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    controller.add('最后一段内容。\n');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(position.pixels, closeTo(position.maxScrollExtent, 2));
   });
 }

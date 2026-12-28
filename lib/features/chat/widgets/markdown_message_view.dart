@@ -379,14 +379,9 @@ class _MarkdownMessageViewState extends State<MarkdownMessageView> {
               ),
             );
           case 'a':
-            // 仅 http/https 链接才显示为链接样式；否则当作普通文本
-            final href = node.attributes['href'] ?? '';
-            final safe = href.startsWith('http://') || href.startsWith('https://');
-            final linkStyle = base.copyWith(
-              color: safe ? AppTheme.primary : base.color,
-              decoration: safe ? TextDecoration.underline : TextDecoration.none,
-            );
-            spans.addAll(_buildInline(node.children ?? const [], linkStyle));
+            // 不显示可点链接样式（S7 的二选一之一）：按普通文本渲染，
+            // 不伪造手势，也不引入 URL 打开能力。
+            spans.addAll(_buildInline(node.children ?? const [], base));
           case 'br':
             spans.add(const TextSpan(text: '\n'));
           case 'img':

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/features/chat/widgets/markdown_message_view.dart';
 
 /// MarkdownMessageView 表格渲染测试
@@ -92,6 +93,34 @@ void main() {
     // 规范行为：&lt; 解码为 <，&amp;amp; 解一层为 &amp;（与浏览器一致）
     expect(find.textContaining('用 <b> 标签加粗，用 &amp; 表示与号',
         findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('Markdown 链接不再使用可点链接样式', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: MarkdownMessageView(
+          content: '请查看[资料链接](https://example.com/a)后再继续。',
+          isComplete: true,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    TextSpan? linkSpan;
+    for (final richText in tester.widgetList<RichText>(find.byType(RichText))) {
+      richText.text.visitChildren((span) {
+        if (span is TextSpan && (span.text ?? '').contains('资料链接')) {
+          linkSpan = span;
+          return false;
+        }
+        return true;
+      });
+      if (linkSpan != null) break;
+    }
+    expect(linkSpan, isNotNull);
+    expect(linkSpan!.style?.color, isNot(AppTheme.primary));
+    expect(linkSpan!.style?.decoration, isNot(TextDecoration.underline));
+    expect(linkSpan!.recognizer, isNull);
   });
 }
 

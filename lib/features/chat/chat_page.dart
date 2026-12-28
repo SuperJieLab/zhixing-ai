@@ -38,6 +38,8 @@ class ChatPage extends StatefulWidget {
 class _ChatPageState extends State<ChatPage> {
   final ScrollController _scrollController = ScrollController();
   int _lastMessageCount = -1;
+  String _lastTailSignature = '';
+  bool _autoFollow = true;
   bool _errorListenerSetup = false;
 
   /// 模型服务门面（就绪态消费 + 进入页面兜底加载；由 Provider 树提供）。
@@ -189,19 +191,38 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  bool _isNearBottom(ScrollMetrics metrics) =>
+      metrics.pixels >= metrics.maxScrollExtent - 40;
+
+  bool _handleScrollNotification(ScrollNotification notification) {
+    if (notification is ScrollUpdateNotification &&
+        notification.dragDetails != null) {
+      _autoFollow = _isNearBottom(notification.metrics);
+    } else if (notification is ScrollEndNotification) {
+      _autoFollow = _isNearBottom(notification.metrics);
+    }
+    return false;
+  }
+
   /// 正常对话视图（消息列表 + 输入框）。
   Widget _buildChatView(ChatProvider chatProvider) {
-    // 自动滚动
-    if (chatProvider.messages.length != _lastMessageCount) {
-      _lastMessageCount = chatProvider.messages.length;
+    // 条数变化或尾条内容增长都可能改变滚动高度；仅在用户贴底时跟随。
+    final messages = chatProvider.messages;
+    final last = messages.isEmpty ? null : messages.last;
+    final tailSignature = last == null
+        ? ''
+        : '${last.role.name}\u0000${last.content}\u0000${last.thinking}';
+    if (messages.length != _lastMessageCount ||
+        tailSignature != _lastTailSignature) {
+      _lastMessageCount = messages.length;
+      _lastTailSignature = tailSignature;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollController.hasClients) {
-          _scrollController.animateTo(
-            _scrollController.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-          );
-        }
+        if (!mounted || !_autoFollow || !_scrollController.hasClients) return;
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        );
       });
     }
 
@@ -243,17 +264,20 @@ class _ChatPageState extends State<ChatPage> {
             body: Column(
               children: [
                 Expanded(
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    itemCount: chatProvider.messages.length,
-                    itemBuilder: (context, index) {
-                      return ChatBubble(
-                        message: chatProvider.messages[index],
-                        isStreaming: chatProvider.isThinking &&
-                            index == chatProvider.messages.length - 1,
-                      );
-                    },
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _handleScrollNotification,
+                    child: ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      itemCount: chatProvider.messages.length,
+                      itemBuilder: (context, index) {
+                        return ChatBubble(
+                          message: chatProvider.messages[index],
+                          isStreaming: chatProvider.isThinking &&
+                              index == chatProvider.messages.length - 1,
+                        );
+                      },
+                    ),
                   ),
                 ),
                 if (chatProvider.isThinking)
@@ -272,6 +296,7 @@ class _ChatPageState extends State<ChatPage> {
                       SnackBarThrottle.show(context, '回答过长（${message.length}/3000），请精简后发送');
                       return;
                     }
+                    _autoFollow = true;
                     chatProvider.sendMessage(message);
                   },
                   isThinking: chatProvider.isThinking,
