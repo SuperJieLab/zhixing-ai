@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:markdown/markdown.dart' as md;
-import 'package:zhixing_ai/core/ui/theme.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/features/chat/utils/markdown_blocks.dart';
 
 /// 流式 Markdown 渲染视图（抗闪烁核心）：
@@ -43,10 +43,9 @@ class _MarkdownMessageViewState extends State<MarkdownMessageView> {
   /// 解析内联内容时使用的基础样式；外部未提供时退化为默认正文样式。
   TextStyle get _base =>
       widget.baseStyle ??
-      const TextStyle(
-        fontSize: 15,
+      AppTypography.bodyLarge.copyWith(
+        color: AppTokens.light.ink,
         height: 1.5,
-        color: AppTheme.textPrimary,
       );
 
   @override
@@ -106,17 +105,17 @@ class _MarkdownMessageViewState extends State<MarkdownMessageView> {
       case 'p':
         return _buildParagraph(node, base);
       case 'h1':
-        return _buildHeading(node, 17, base);
+        return _buildHeading(node, AppTypography.sectionTitle, base);
       case 'h2':
-        return _buildHeading(node, 16, base);
+        return _buildHeading(node, AppTypography.sectionTitle, base);
       case 'h3':
-        return _buildHeading(node, 15, base);
+        return _buildHeading(node, AppTypography.bodyLarge, base);
       case 'h4':
-        return _buildHeading(node, 15, base);
+        return _buildHeading(node, AppTypography.bodyLarge, base);
       case 'h5':
-        return _buildHeading(node, 14, base);
+        return _buildHeading(node, AppTypography.body, base);
       case 'h6':
-        return _buildHeading(node, 14, base);
+        return _buildHeading(node, AppTypography.body, base);
       case 'pre':
         return _buildCodeBlock(node, base);
       case 'ul':
@@ -126,9 +125,13 @@ class _MarkdownMessageViewState extends State<MarkdownMessageView> {
       case 'blockquote':
         return _buildBlockquote(node, base);
       case 'hr':
-        return const Padding(
-          padding: EdgeInsets.symmetric(vertical: 6),
-          child: Divider(height: 1, thickness: 1, color: Color(0xFFE0E0E0)),
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: AppTokens.light.line,
+          ),
         );
       case 'table':
         return _buildTable(node, base);
@@ -146,13 +149,10 @@ class _MarkdownMessageViewState extends State<MarkdownMessageView> {
     );
   }
 
-  Widget _buildHeading(md.Element e, double size, [TextStyle? base]) {
-    final b = (base ?? _base).copyWith(
-      fontSize: size,
-      fontWeight: FontWeight.bold,
-    );
+  Widget _buildHeading(md.Element e, TextStyle heading, [TextStyle? base]) {
+    final b = heading.copyWith(color: (base ?? _base).color);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: RichText(
         text: TextSpan(style: b, children: _buildInline(e.children ?? const [], b)),
       ),
@@ -172,21 +172,19 @@ class _MarkdownMessageViewState extends State<MarkdownMessageView> {
     code = code.replaceAll(RegExp(r'\n$'), '');
     // encodeHtml:false 下代码内容不经任何编码，逐字保真
 
-    const bg = Color(0xFFF6F6F8);
-    const fg = AppTheme.textPrimary;
-    final codeStyle = TextStyle(
+    const tokens = AppTokens.light;
+    final codeStyle = AppTypography.meta.copyWith(
       fontFamily: 'monospace',
-      fontSize: 12.5,
-      color: fg,
+      color: tokens.ink,
       height: 1.4,
     );
 
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
+        color: tokens.sageWash,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -243,12 +241,12 @@ class _MarkdownMessageViewState extends State<MarkdownMessageView> {
 
       items.add(
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(marker, style: b),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,17 +269,21 @@ class _MarkdownMessageViewState extends State<MarkdownMessageView> {
 
   /// 引用块：左侧灰边 + 略微减弱的文字颜色。
   Widget _buildBlockquote(md.Element e, [TextStyle? base]) {
-    final b = (base ?? _base).copyWith(color: AppTheme.textSecondary);
+    final b = (base ?? _base).copyWith(color: AppTokens.light.muted);
     final children = <Widget>[];
     for (final c in e.children ?? const <md.Node>[]) {
       children.add(_buildNode(c, b));
     }
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.only(left: 12, top: 4, bottom: 4),
+      margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      padding: const EdgeInsets.only(
+        left: AppSpacing.md,
+        top: AppSpacing.xs,
+        bottom: AppSpacing.xs,
+      ),
       decoration: BoxDecoration(
         border: Border(
-          left: BorderSide(color: Colors.grey.shade300, width: 3),
+          left: BorderSide(color: AppTokens.light.line, width: 3),
         ),
       ),
       child: Column(
@@ -311,7 +313,7 @@ class _MarkdownMessageViewState extends State<MarkdownMessageView> {
           );
           cells.add(
             Padding(
-              padding: const EdgeInsets.all(6),
+              padding: const EdgeInsets.all(AppSpacing.sm),
               child: RichText(
                 text: TextSpan(
                   style: cellStyle,
@@ -334,7 +336,7 @@ class _MarkdownMessageViewState extends State<MarkdownMessageView> {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Table(
-        border: TableBorder.all(color: Colors.grey.shade300, width: 1),
+        border: TableBorder.all(color: AppTokens.light.line, width: 1),
         columnWidths: {
           for (var i = 0; i < columnCount; i++) i: const IntrinsicColumnWidth(),
         },
@@ -373,8 +375,8 @@ class _MarkdownMessageViewState extends State<MarkdownMessageView> {
                 text: node.textContent,
                 style: base.copyWith(
                   fontFamily: 'monospace',
-                  fontSize: (base.fontSize ?? 14) - 2,
-                  background: Paint()..color = const Color(0xFFF0F0F2),
+                  fontSize: AppTypography.meta.fontSize,
+                  background: Paint()..color = AppTokens.light.sageWash,
                 ),
               ),
             );

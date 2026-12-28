@@ -8,6 +8,12 @@ import 'package:zhixing_ai/features/chat/widgets/thinking_panel.dart';
 /// 这条状态迁移由 `didUpdateWidget` 承担，是最容易写错、也最影响观感的一环。
 Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
+Finder _thinkingButton() => find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics &&
+          (widget.properties.label ?? '').startsWith('思考'),
+    );
+
 void main() {
   testWidgets('生成中默认展开：思考内容直接可见', (tester) async {
     await tester.pumpWidget(_host(const ThinkingPanel(
@@ -52,5 +58,28 @@ void main() {
     await tester.tap(find.textContaining('思考过程'));
     await tester.pump();
     expect(find.text('推理'), findsNothing);
+  });
+
+  testWidgets('展开/收起暴露可读语义与展开状态', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(_host(const ThinkingPanel(
+      text: '推理内容',
+      isStreaming: true,
+    )));
+
+    expect(
+      tester.getSemantics(_thinkingButton()),
+      isSemantics(isButton: true, isExpanded: true),
+    );
+    final toggle = _thinkingButton();
+    expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
+
+    await tester.tap(find.text('思考中…'));
+    await tester.pump();
+    expect(
+      tester.getSemantics(_thinkingButton()),
+      isSemantics(isButton: true, isExpanded: false),
+    );
+    handle.dispose();
   });
 }

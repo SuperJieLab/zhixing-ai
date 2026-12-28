@@ -426,4 +426,59 @@ void main() {
     expect(position.maxScrollExtent, greaterThan(oldMax));
     expect(position.pixels, closeTo(position.maxScrollExtent, 2));
   });
+
+  testWidgets('减弱动态效果时发送消息直接贴底、不等滚动动画', (tester) async {
+    tester.view.physicalSize = const Size(390, 420);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final llm = FakeLlm()..ready = true;
+    llm.markReadiness(const LlmReadiness.ready());
+    final gateway = FakeGateway(llm: llm);
+    final response = StreamController<String>();
+    addTearDown(response.close);
+    llm.onConverse = (_) => response.stream;
+    final provider = ChatProvider(
+      topic: '滚动',
+      conversation: _emptyConversation(),
+      conversationService: _NoopConversationService(),
+      dashboardRepo: _EmptyDashboardRepo(),
+      gateway: gateway,
+    );
+    await tester.pumpWidget(Provider<ModelGateway>.value(
+      value: gateway,
+      child: MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: ChatPage(
+          topic: '滚动',
+          providerFactory: ({required String topic, Conversation? conversation}) =>
+              provider,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '开始');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pump(const Duration(milliseconds: 20));
+    response.add('一段会撑出滚动区域的长流式内容${'内容' * 200}');
+    await tester.pump(const Duration(milliseconds: 10));
+
+    ScrollableState scrollState() => tester.state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+    final position = scrollState().position;
+    expect(position.maxScrollExtent, greaterThan(100));
+    expect(position.pixels, closeTo(position.maxScrollExtent, 2));
+  });
 }

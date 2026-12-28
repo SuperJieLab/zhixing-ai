@@ -7,7 +7,6 @@ import 'package:zhixing_ai/core/data/repository/settings_repository.dart';
 import 'package:zhixing_ai/core/model_gateway.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/features/chat/utils/snackbar_throttle.dart';
-import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/features/chat/providers/chat_provider.dart';
 import 'package:zhixing_ai/features/chat/widgets/chat_bubble.dart';
 import 'package:zhixing_ai/features/chat/widgets/chat_input.dart';
@@ -183,18 +182,19 @@ class _ChatPageState extends State<ChatPage> {
   Widget _buildLoadingView() {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: AppTheme.background,
         title: Text(_displayTopic),
       ),
-      body: const Center(
+      body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            CircularProgressIndicator(color: AppTheme.primary),
-            SizedBox(height: 16),
+            CircularProgressIndicator(color: AppTokens.of(context).sage),
+            const SizedBox(height: AppSpacing.lg),
             Text(
               '正在准备 AI（本地模型首次约 15 秒）...',
-              style: TextStyle(color: AppTheme.textSecondary),
+              style: AppTypography.body.copyWith(
+                color: AppTokens.of(context).muted,
+              ),
             ),
           ],
         ),
@@ -219,6 +219,7 @@ class _ChatPageState extends State<ChatPage> {
 
   /// 正常对话视图（消息列表 + 输入框）。
   Widget _buildChatView(ChatProvider chatProvider) {
+    final tokens = AppTokens.of(context);
     // 条数变化或尾条内容增长都可能改变滚动高度；仅在用户贴底时跟随。
     final messages = chatProvider.messages;
     final last = messages.isEmpty ? null : messages.last;
@@ -229,47 +230,53 @@ class _ChatPageState extends State<ChatPage> {
         tailSignature != _lastTailSignature) {
       _lastMessageCount = messages.length;
       _lastTailSignature = tailSignature;
+      final reduceMotion = MediaQuery.disableAnimationsOf(context);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_autoFollow || !_scrollController.hasClients) return;
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-        );
+        final position = _scrollController.position;
+        if (reduceMotion) {
+          _scrollController.jumpTo(position.maxScrollExtent);
+        } else {
+          _scrollController.animateTo(
+            position.maxScrollExtent,
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+          );
+        }
       });
     }
 
     return Scaffold(
             appBar: AppBar(
-              backgroundColor: AppTheme.background,
+              backgroundColor: tokens.paper,
               surfaceTintColor: Colors.transparent,
               scrolledUnderElevation: 0,
               title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_displayTopic, style: const TextStyle(fontSize: 16)),
+                  Text(
+                    _displayTopic,
+                    style: AppTypography.sectionTitle.copyWith(color: tokens.ink),
+                  ),
                   Text(
                     chatProvider.round > 1
                         ? '第 ${chatProvider.round - 1} 轮'
                         : '新对话',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.textSecondary,
-                    ),
+                    style: AppTypography.meta.copyWith(color: tokens.muted),
                   ),
                 ],
               ),
               actions: [
                 TextButton.icon(
                   onPressed: () => _endConversation(chatProvider),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.stop_circle_outlined,
-                    color: AppTheme.secondary,
+                    color: tokens.clayInk,
                     size: 18,
                   ),
-                  label: const Text(
+                  label: Text(
                     '结束对话',
-                    style: TextStyle(color: AppTheme.secondary, fontSize: 13),
+                    style: AppTypography.label.copyWith(color: tokens.clayInk),
                   ),
                 ),
               ],
@@ -281,7 +288,7 @@ class _ChatPageState extends State<ChatPage> {
                     onNotification: _handleScrollNotification,
                     child: ListView.builder(
                       controller: _scrollController,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                       itemCount: chatProvider.messages.length,
                       itemBuilder: (context, index) {
                         return ChatBubble(
@@ -295,10 +302,10 @@ class _ChatPageState extends State<ChatPage> {
                 ),
                 if (chatProvider.isThinking)
                   const Padding(
-                    padding: EdgeInsets.all(12),
+                    padding: EdgeInsets.all(AppSpacing.md),
                     child: Row(
                       children: [
-                        SizedBox(width: 48),
+                        SizedBox(width: AppSpacing.xxxl + AppSpacing.sm),
                         _ThinkingIndicator(),
                       ],
                     ),
@@ -355,18 +362,18 @@ class _ChatPageState extends State<ChatPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.error_outline, size: 64, color: tokens.danger),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               Text(
                 '还不能开始对话',
                 style: AppTypography.sectionTitle.copyWith(color: tokens.ink),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 _readableReadinessError(),
                 style: AppTypography.body.copyWith(color: tokens.muted),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xl),
               FilledButton.icon(
                 onPressed: _openRepairEntry,
                 style: FilledButton.styleFrom(
@@ -379,7 +386,7 @@ class _ChatPageState extends State<ChatPage> {
                 ),
                 label: Text(cloudMode ? '去设置' : '去模型管理'),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               OutlinedButton.icon(
                 onPressed: onRetry,
                 style: OutlinedButton.styleFrom(
@@ -389,12 +396,12 @@ class _ChatPageState extends State<ChatPage> {
                 icon: const Icon(Icons.refresh),
                 label: const Text('重试'),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               TextButton(
                 onPressed: () => Navigator.pop(context),
                 child: Text(
                   '返回',
-                  style: TextStyle(color: tokens.muted),
+                  style: AppTypography.label.copyWith(color: tokens.muted),
                 ),
               ),
             ],
@@ -416,6 +423,7 @@ class _ThinkingIndicator extends StatefulWidget {
 class _ThinkingIndicatorState extends State<_ThinkingIndicator>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  bool _animationsDisabled = false;
 
   @override
   void initState() {
@@ -423,7 +431,24 @@ class _ThinkingIndicatorState extends State<_ThinkingIndicator>
     _controller = AnimationController(
       duration: const Duration(milliseconds: 1200),
       vsync: this,
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disabled = MediaQuery.disableAnimationsOf(context);
+    if (disabled == _animationsDisabled &&
+        _controller.isAnimating == !disabled) {
+      return;
+    }
+    _animationsDisabled = disabled;
+    if (disabled) {
+      _controller.stop();
+      _controller.value = 0;
+    } else {
+      _controller.repeat();
+    }
   }
 
   @override
@@ -434,21 +459,22 @@ class _ThinkingIndicatorState extends State<_ThinkingIndicator>
 
   @override
   Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildDot(0),
-            const SizedBox(width: 4),
-            _buildDot(1),
-            const SizedBox(width: 4),
-            _buildDot(2),
-            const SizedBox(width: 8),
-            const Text(
+            _buildDot(0, tokens),
+            const SizedBox(width: AppSpacing.xs),
+            _buildDot(1, tokens),
+            const SizedBox(width: AppSpacing.xs),
+            _buildDot(2, tokens),
+            const SizedBox(width: AppSpacing.sm),
+            Text(
               '正在思考...',
-              style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+              style: AppTypography.meta.copyWith(color: tokens.muted),
             ),
           ],
         );
@@ -456,7 +482,7 @@ class _ThinkingIndicatorState extends State<_ThinkingIndicator>
     );
   }
 
-  Widget _buildDot(int index) {
+  Widget _buildDot(int index, AppTokens tokens) {
     final delay = index * 0.2;
     final progress = (_controller.value - delay).clamp(0.0, 1.0);
     final scale =
@@ -467,8 +493,8 @@ class _ThinkingIndicatorState extends State<_ThinkingIndicator>
       child: Container(
         width: 6,
         height: 6,
-        decoration: const BoxDecoration(
-          color: AppTheme.primary,
+        decoration: BoxDecoration(
+          color: tokens.sage,
           shape: BoxShape.circle,
         ),
       ),

@@ -41,7 +41,7 @@ class ChatBubble extends StatelessWidget {
     final tokens = AppTokens.of(context);
     return Padding(
       // 气泡之间的间距：左右 16px，上下 6px
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
 
       child: Row(
         // mainAxisAlignment 控制水平方向的对齐：
@@ -65,15 +65,12 @@ class ChatBubble extends StatelessWidget {
               backgroundColor: tokens.deepSage,
               child: Text(
                 'AI',
-                style: AppTypography.label.copyWith(
-                  color: tokens.onDeepSage,
-                  fontSize: 11,
-                ),
+                style: AppTypography.label.copyWith(color: tokens.onDeepSage),
               ),
             ),
 
             // 头像和气泡之间的间距
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
           ],
 
           // =========================================================
@@ -89,7 +86,7 @@ class ChatBubble extends StatelessWidget {
               ),
 
               // 内边距：水平 16px，垂直 12px
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
 
               decoration: BoxDecoration(
                 color: _isAI ? tokens.card : tokens.sage,
@@ -100,20 +97,20 @@ class ChatBubble extends StatelessWidget {
                 // 用户：右下角更方（4px 圆角），其他三角 16px
                 // 这种不对称设计是聊天 UI 的经典模式
                 borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(16),
-                  topRight: const Radius.circular(16),
+                  topLeft: const Radius.circular(AppRadius.md),
+                  topRight: const Radius.circular(AppRadius.md),
                   bottomLeft: _isAI
-                      ? const Radius.circular(4)
-                      : const Radius.circular(16),
+                      ? const Radius.circular(AppRadius.sm)
+                      : const Radius.circular(AppRadius.md),
                   bottomRight: _isAI
-                      ? const Radius.circular(16)
-                      : const Radius.circular(4),
+                      ? const Radius.circular(AppRadius.md)
+                      : const Radius.circular(AppRadius.sm),
                 ),
 
                 // 轻微阴影，增加层次感
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
+                    color: tokens.ink.withValues(alpha: 0.04),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),
@@ -136,7 +133,6 @@ class ChatBubble extends StatelessWidget {
                           isComplete: !isStreaming,
                           baseStyle: AppTypography.bodyLarge.copyWith(
                             color: tokens.ink,
-                            fontSize: 15,
                             height: 1.5,
                           ),
                         ),
@@ -146,7 +142,6 @@ class ChatBubble extends StatelessWidget {
                       message.content,
                       style: AppTypography.bodyLarge.copyWith(
                         color: tokens.onDeepSage,
-                        fontSize: 15,
                         height: 1.5,
                       ),
                     ),
@@ -156,7 +151,7 @@ class ChatBubble extends StatelessWidget {
           // =========================================================
           // 用户消息右侧：留白（与左侧头像形成视觉平衡）
           // =========================================================
-          if (!_isAI) const SizedBox(width: 8),
+          if (!_isAI) const SizedBox(width: AppSpacing.sm),
         ],
       ),
     );

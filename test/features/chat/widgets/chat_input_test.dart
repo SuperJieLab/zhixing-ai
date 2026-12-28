@@ -125,4 +125,24 @@ void main() {
     await tester.pump();
     expect(stopped, 1);
   });
+
+  testWidgets('发送/停止图标按钮有可读语义且命中 ≥48', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: ChatInput(onSend: (_) {})),
+    ));
+    final send = find.byTooltip('发送消息');
+    expect(send, findsOneWidget);
+    final sendSize = tester.getSize(send);
+    expect(sendSize.width, greaterThanOrEqualTo(48));
+    expect(sendSize.height, greaterThanOrEqualTo(48));
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: ChatInput(isThinking: true, onStop: () {})),
+    ));
+    final stop = find.byTooltip('停止生成');
+    expect(stop, findsOneWidget);
+    final stopSize = tester.getSize(stop);
+    expect(stopSize.width, greaterThanOrEqualTo(48));
+    expect(stopSize.height, greaterThanOrEqualTo(48));
+  });
 }

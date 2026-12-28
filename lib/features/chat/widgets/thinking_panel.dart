@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:zhixing_ai/core/ui/theme.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 
 /// 思考段展示区块（AI 气泡内、正文之上）。
 ///
@@ -46,6 +46,7 @@ class _ThinkingPanelState extends State<ThinkingPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
     final label = widget.isStreaming
         ? '思考中…'
         : '思考过程 · ${widget.text.length} 字';
@@ -53,28 +54,35 @@ class _ThinkingPanelState extends State<ThinkingPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        InkWell(
+        Semantics(
+          button: true,
+          expanded: _expanded,
+          label: label,
+          excludeSemantics: true,
           onTap: () => setState(() => _expanded = !_expanded),
-          borderRadius: BorderRadius.circular(6),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  _expanded ? Icons.expand_more : Icons.chevron_right,
-                  size: 16,
-                  color: AppTheme.secondary,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _expanded ? Icons.expand_more : Icons.chevron_right,
+                      size: 16,
+                      color: tokens.clayInk,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      label,
+                      style: AppTypography.meta.copyWith(color: tokens.clayInk),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 4),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.secondary,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -83,23 +91,26 @@ class _ThinkingPanelState extends State<ThinkingPanel> {
             constraints: const BoxConstraints(maxHeight: _maxHeight),
             child: Container(
               width: double.infinity,
-              margin: const EdgeInsets.only(top: 2, bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              margin: const EdgeInsets.only(
+                top: AppSpacing.xs,
+                bottom: AppSpacing.sm,
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
               decoration: BoxDecoration(
-                color: AppTheme.surface,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: AppTheme.secondary.withValues(alpha: 0.2),
-                ),
+                color: tokens.sageWash,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: Border.all(color: tokens.line),
               ),
               child: SingleChildScrollView(
                 child: Text(
                   widget.text,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    height: 1.5,
-                    color: AppTheme.textSecondary,
+                  style: AppTypography.meta.copyWith(
+                    color: tokens.muted,
                     fontFamily: 'monospace',
+                    height: 1.5,
                   ),
                 ),
               ),

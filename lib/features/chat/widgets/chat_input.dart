@@ -109,7 +109,12 @@ class _ChatInputState extends State<ChatInput> {
     return Container(
       // 内边距：上 16、左右 16、下 8
       // 下边距较小，因为 SafeArea 会处理底部安全区域
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.sm,
+        AppSpacing.sm,
+      ),
 
       decoration: BoxDecoration(
         color: tokens.card,
@@ -138,8 +143,9 @@ class _ChatInputState extends State<ChatInput> {
                 // 字符上限（非强制限制，仅计数器提示）
                 maxLength: 3000,
 
-                // 允许多行输入
-                maxLines: null,
+                // 允许多行输入，但限制最大高度，防止长文本把底部输入区顶出屏幕。
+                minLines: 1,
+                maxLines: 4,
 
                 // 自定义计数器：仅在超过 2500 字符时显示
                 buildCounter: (
@@ -151,10 +157,7 @@ class _ChatInputState extends State<ChatInput> {
                   if (currentLength > 2500) {
                     return Text(
                       '$currentLength/$maxLength',
-                      style: TextStyle(
-                        color: tokens.danger,
-                        fontSize: 12,
-                      ),
+                      style: AppTypography.meta.copyWith(color: tokens.danger),
                     );
                   }
                   return null;
@@ -165,7 +168,7 @@ class _ChatInputState extends State<ChatInput> {
 
                 decoration: InputDecoration(
                   hintText: '输入你的回答...',
-                  hintStyle: TextStyle(color: tokens.muted),
+                  hintStyle: AppTypography.body.copyWith(color: tokens.muted),
 
                   // 背景色和填充
                   filled: true,
@@ -173,13 +176,13 @@ class _ChatInputState extends State<ChatInput> {
 
                   // 内容内边距
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.md,
                   ),
 
                   // 圆角边框（无边框线）
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
                     borderSide: BorderSide.none,
                   ),
 
@@ -189,7 +192,7 @@ class _ChatInputState extends State<ChatInput> {
               ),
             ),
 
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
 
             // =========================================================
             // 右侧：按钮（思考中显示红色停止按钮，否则为发送按钮）
@@ -201,6 +204,11 @@ class _ChatInputState extends State<ChatInput> {
                       shape: BoxShape.circle,
                     ),
                     child: IconButton(
+                      tooltip: '停止生成',
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
                       icon: Icon(
                         Icons.stop_rounded,
                         color: tokens.onDeepSage,
@@ -215,6 +223,11 @@ class _ChatInputState extends State<ChatInput> {
                       shape: BoxShape.circle,
                     ),
                     child: IconButton(
+                      tooltip: '发送消息',
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
                       icon: Icon(
                         Icons.send_rounded,
                         color: canSend ? tokens.onDeepSage : tokens.muted,
