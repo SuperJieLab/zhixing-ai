@@ -113,13 +113,14 @@ test/                       # 测试（目录结构与 lib/ 同构）
 tool/                       # 独立脚本（dart run 运行）
 ├── llama_integration_test.dart   # 端侧推理集成测试
 └── cloud_smoke.dart              # 云端 BYOK 连通性冒烟
-docs/                       # 设计文档
-├── PROJECT.md              # 架构主文档（分层 / 数据模型 / 决策 / 版本）
-├── plans/                  # 按日期归档的设计（*-design.md）与计划（*-plan.md）
-└── notes/2026-09-11/       # 端侧 KV 复用可行性评估（技术证据）
+dev/                        # 工作流工作区（当前口径）
+├── PROJECT.md              # 项目概览（定位 / 功能组织 / 用法 / 数据与技术底座）
+├── RULES.md                # 工程规则与目录承诺
+└── ISSUES.md               # 未结事项
+docs/                       # 本地历史档案（已 gitignore，不随仓库分发）
 ```
 
-> 完整架构、数据模型、设计决策见 [`docs/PROJECT.md`](docs/PROJECT.md)
+> 当前项目概览与工程规则见 [`dev/PROJECT.md`](dev/PROJECT.md) 与 [`dev/RULES.md`](dev/RULES.md)。
 
 ## License
 
