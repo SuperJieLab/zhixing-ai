@@ -2,151 +2,234 @@ import 'package:flutter/material.dart';
 
 import 'app_tokens.dart';
 
-/// 应用主题配置类
+/// 应用主题配置类。
 ///
-/// 定义整个 App 的视觉风格，包括颜色体系、字体层级、卡片样式等。
-/// 基于 Material 3 设计规范，配色灵感来自「鼠尾草绿 + 暖棕 + 暖金」，
-/// 传递冷静、温暖、有品质感的视觉感受。
+/// 方向 A 的唯一全局主题入口：颜色、字体、按钮/导航/输入/浮层等组件主题
+/// 都由 [AppTokens] / [AppTypography] 生成；页面不再各自重设一套色。
+/// 下方静态色常量是第 1/2 期遗留给未迁移页面的过渡别名，第 3 期收口时
+/// 会随页面迁移退出；新代码不得引用它们。
 ///
-/// 使用方式：在 MaterialApp 中传入
-/// ```dart
-/// MaterialApp(theme: AppTheme.lightTheme)
-/// ```
+/// 使用方式：在 MaterialApp 中传入 [AppTheme.lightTheme]。
 class AppTheme {
-  // ============================================================
-  // 核心色板 — 整个 App 的颜色 DNA
-  // ============================================================
-
-  /// 主色调：鼠尾草绿
-  /// 用于按钮、选中态、强调元素 — 传递冷静、理性的感觉
+  /// @deprecated 第 3 期收口后移除；改用 `AppTokens.of(context).sage`。
   static const Color primary = Color(0xFF5B6D5B);
-
-  /// 次要色：暖棕色
-  /// 用于副标题、次要按钮 — 传递温暖、人性化的感觉
   static const Color secondary = Color(0xFF8B7355);
-
-  /// 表面色：暖白色
-  /// 用于卡片、对话框背景 — 类似纸张的暖白，比纯白更有质感
   static const Color surface = Color(0xFFF5F0EB);
-
-  /// 背景色：近白色
-  /// 用于整个页面的底层背景 — 比 surface 更浅一层
   static const Color background = Color(0xFFFAFAF8);
-
-  /// 强调色：暖金色
-  /// 用于高亮、徽章、特殊标记 — 增添品质感
   static const Color accent = Color(0xFFD4A574);
-
-  /// 错误色：柔和暗红
-  /// 用于错误图标、错误提示 — 与暖色系协调的不刺眼红
   static const Color error = Color(0xFFC44E4E);
-
-  /// 警告色：暖琥珀
-  /// 用于接近限制的计数器、非致命警告
   static const Color warning = Color(0xFFD4A060);
-
-  // ============================================================
-  // 文字颜色
-  // ============================================================
-
-  /// 主要文字颜色 — 深灰色，比纯黑更柔和
   static const Color textPrimary = Color(0xFF2C2C2C);
-
-  /// 次要文字颜色 — 中灰色，用于说明文字、占位符
   static const Color textSecondary = Color(0xFF6B6B6B);
 
-  // ============================================================
-  // 亮色主题配置
-  // ============================================================
+  static ColorScheme _colorScheme(AppTokens t) {
+    // fromSeed 只提供基础；页面上实际会用到的每个 UI 角色都显式覆盖成
+    // A token，避免 tonalSpot 派生的绿/灰绕开视觉系统。
+    return ColorScheme.fromSeed(
+      seedColor: t.sage,
+      brightness: Brightness.light,
+      surface: t.paper,
+    ).copyWith(
+      primary: t.sage,
+      onPrimary: t.onDeepSage,
+      primaryContainer: t.sageWash,
+      onPrimaryContainer: t.ink,
+      secondary: t.clayInk,
+      onSecondary: t.onDeepSage,
+      secondaryContainer: t.clayWash,
+      onSecondaryContainer: t.ink,
+      tertiary: t.sage,
+      onTertiary: t.onDeepSage,
+      tertiaryContainer: t.sageWash,
+      onTertiaryContainer: t.ink,
+      error: t.danger,
+      onError: t.onDeepSage,
+      errorContainer: t.clayWash,
+      onErrorContainer: t.ink,
+      surface: t.paper,
+      onSurface: t.ink,
+      onSurfaceVariant: t.muted,
+      outline: t.muted,
+      outlineVariant: t.line,
+      surfaceDim: t.paper,
+      surfaceBright: t.card,
+      surfaceContainerLowest: t.card,
+      surfaceContainerLow: t.paper,
+      surfaceContainer: t.card,
+      surfaceContainerHigh: t.card,
+      surfaceContainerHighest: t.sageWash,
+      shadow: t.ink.withValues(alpha: 0.24),
+      scrim: t.ink.withValues(alpha: 0.50),
+      inverseSurface: t.deepSage,
+      onInverseSurface: t.onDeepSage,
+      inversePrimary: t.sageWash,
+      surfaceTint: t.sage,
+    );
+  }
 
-  /// 返回一个完整的亮色主题数据对象 [ThemeData]
-  ///
-  /// 这是一个 getter（get 属性），每次访问都会返回同一个主题配置。
-  /// Flutter 的 MaterialApp 接收这个 ThemeData 后，
-  /// 它的所有子 Widget 都能通过 Theme.of(context) 获取到这些颜色和样式。
+  static TextTheme _textTheme(AppTokens t) {
+    final base = ThemeData.light(useMaterial3: true).textTheme;
+    return base.copyWith(
+      headlineLarge: AppTypography.pageTitle.copyWith(color: t.ink),
+      headlineMedium: AppTypography.sectionTitle.copyWith(color: t.ink),
+      headlineSmall: AppTypography.sectionTitle.copyWith(color: t.ink),
+      titleLarge: AppTypography.sectionTitle.copyWith(color: t.ink),
+      titleMedium: AppTypography.bodyLarge.copyWith(color: t.ink),
+      titleSmall: AppTypography.label.copyWith(color: t.ink),
+      bodyLarge: AppTypography.bodyLarge.copyWith(color: t.ink),
+      bodyMedium: AppTypography.body.copyWith(color: t.muted),
+      bodySmall: AppTypography.meta.copyWith(color: t.muted),
+      labelLarge: AppTypography.label.copyWith(color: t.ink),
+      labelMedium: AppTypography.label.copyWith(color: t.muted),
+      labelSmall: AppTypography.meta.copyWith(color: t.muted),
+    );
+  }
+
   static ThemeData get lightTheme {
+    const t = AppTokens.light;
+    final scheme = _colorScheme(t);
+    final text = _textTheme(t);
+    final roundedShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+    );
+
     return ThemeData(
-      // 启用 Material 3 设计规范（Flutter 3.x 的默认风格）
-      // Material 3 相比 M2 有更柔和的圆角、更自然的颜色系统
       useMaterial3: true,
-
-      // ColorScheme.fromSeed 会根据一个「种子颜色」自动生成一套协调的色板
-      // 比如从 primary（鼠尾草绿）自动推导出浅绿、深绿等变体，
-      // 用于不同状态的按钮、文本、背景等场景
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: primary,
-        brightness: Brightness.light, // 亮色模式
-        surface: surface,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: t.paper,
+      canvasColor: t.paper,
+      textTheme: text,
+      primaryTextTheme: text,
+      primaryColor: t.sage,
+      iconTheme: IconThemeData(color: t.sage),
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: t.ink,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleTextStyle: AppTypography.sectionTitle.copyWith(color: t.ink),
+        iconTheme: IconThemeData(color: t.ink),
       ),
-
-      // 页面底层背景色
-      scaffoldBackgroundColor: background,
-
-      // ============================================================
-      // 顶部导航栏样式
-      // ============================================================
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent, // 透明背景，融入页面
-        elevation: 0, // 无阴影 — 极简风格
-        centerTitle: false, // 标题靠左（iOS 风格）
-        titleTextStyle: TextStyle(
-          color: textPrimary,
-          fontSize: 20,
-          fontWeight: FontWeight.w600, // 半粗体
-        ),
-      ),
-
-      // ============================================================
-      // 文字层级体系
-      // ============================================================
-      // Flutter 的 TextTheme 定义了多个语义化的文字样式，
-      // 不同 Widget 会按约定自动选用对应的样式。
-      // 比如 AppBar 默认用 titleLarge，body 文本用 bodyLarge。
-      textTheme: const TextTheme(
-        // 大标题 — 用于页面主标题
-        headlineLarge: TextStyle(
-          fontSize: 28,
-          fontWeight: FontWeight.w700, // 粗体
-          color: textPrimary,
-          letterSpacing: -0.5, // 字间距略收紧，大标题更紧凑
-        ),
-
-        // 中等标题 — 用于分区标题
-        headlineMedium: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w600,
-          color: textPrimary,
-        ),
-
-        // 正文大 — 用于段落文本
-        bodyLarge: TextStyle(
-          fontSize: 16,
-          color: textPrimary,
-          height: 1.5, // 行高 1.5 倍，阅读舒适
-        ),
-
-        // 正文中 — 用于辅助文本、说明
-        bodyMedium: TextStyle(
-          fontSize: 14,
-          color: textSecondary,
-          height: 1.4,
-        ),
-      ),
-
-      // ============================================================
-      // 卡片样式 — 全局统一的卡片外观
-      // ============================================================
       cardTheme: CardThemeData(
-        elevation: 0, // 无阴影 — 扁平化设计
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16), // 16px 圆角
-        ),
-        color: Colors.white,
-        // surfaceTintColor 设为透明，避免 Material 3 自动叠加着色
+        elevation: 0,
+        shape: roundedShape,
+        color: t.card,
         surfaceTintColor: Colors.transparent,
       ),
-
-      // 方向 A 的语义 token（新页面读取；旧 AppTheme 常量留到第 3 期清理）。
+      dialogTheme: DialogThemeData(
+        backgroundColor: t.card,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: AppTypography.sectionTitle.copyWith(color: t.ink),
+        contentTextStyle: AppTypography.body.copyWith(color: t.muted),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: t.card,
+        surfaceTintColor: Colors.transparent,
+        textStyle: AppTypography.bodyLarge.copyWith(color: t.ink),
+      ),
+      dividerTheme: DividerThemeData(color: t.line, thickness: 1, space: 1),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: t.deepSage,
+        contentTextStyle: AppTypography.body.copyWith(color: t.onDeepSage),
+        behavior: SnackBarBehavior.floating,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: t.paper,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: t.sageWash,
+        elevation: 0,
+        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
+          final selected = states.contains(WidgetState.selected);
+          return AppTypography.label.copyWith(
+            color: selected ? t.sage : t.muted,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(color: selected ? t.sage : t.muted);
+        }),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: t.card,
+        hintStyle: AppTypography.body.copyWith(color: t.muted),
+        labelStyle: AppTypography.body.copyWith(color: t.muted),
+        errorStyle: AppTypography.meta.copyWith(color: t.danger),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide(color: t.line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide(color: t.line),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide(color: t.sage, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide(color: t.danger),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          return states.contains(WidgetState.selected) ? t.card : t.muted;
+        }),
+        trackColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          return states.contains(WidgetState.selected) ? t.sage : t.line;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          return states.contains(WidgetState.selected) ? t.sage : t.muted;
+        }),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: t.sage,
+          foregroundColor: t.onDeepSage,
+          minimumSize: const Size(0, 48),
+          textStyle: AppTypography.label.copyWith(color: t.onDeepSage),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: t.sage,
+          foregroundColor: t.onDeepSage,
+          minimumSize: const Size(0, 48),
+          elevation: 0,
+          textStyle: AppTypography.label.copyWith(color: t.onDeepSage),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: t.sage,
+          minimumSize: const Size(0, 48),
+          side: BorderSide(color: t.sage),
+          textStyle: AppTypography.label.copyWith(color: t.sage),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: t.sage,
+          minimumSize: const Size(0, 48),
+          textStyle: AppTypography.label.copyWith(color: t.sage),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: WidgetStatePropertyAll<Color>(t.sage),
+          minimumSize: const WidgetStatePropertyAll<Size>(Size(48, 48)),
+        ),
+      ),
       extensions: const [AppTokens.light],
     );
   }
