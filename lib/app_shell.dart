@@ -15,6 +15,7 @@ import 'package:zhixing_ai/features/dashboard/review_page.dart';
 import 'package:zhixing_ai/features/dashboard/today_page.dart';
 import 'package:zhixing_ai/features/dashboard/widgets/today_setup_card.dart';
 import 'package:zhixing_ai/features/model_manager/model_manage_page.dart';
+import 'package:zhixing_ai/features/settings/me_page.dart';
 import 'package:zhixing_ai/features/settings/settings_page.dart';
 
 /// 应用根页壳：四项一级入口与共享的 DashboardProvider。
@@ -167,11 +168,7 @@ class _AppShellState extends State<AppShell> with RouteAware {
           ),
           KeyedSubtree(
             key: const ValueKey('shell-page-me'),
-            child: const _ShellPlaceholder(
-              title: '我的',
-              hint: '设置与模型管理',
-              icon: Icons.person_outline_rounded,
-            ),
+            child: const MePage(),
           ),
         ],
       ),
@@ -206,38 +203,6 @@ class _AppShellState extends State<AppShell> with RouteAware {
             label: '我的',
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// 第 1 期壳的临时占位；T5–T7 用真实页面替换。
-class _ShellPlaceholder extends StatelessWidget {
-  const _ShellPlaceholder({
-    required this.title,
-    required this.hint,
-    required this.icon,
-  });
-
-  final String title;
-  final String hint;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    return Scaffold(
-      backgroundColor: tokens.paper,
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 40, color: tokens.muted),
-            const SizedBox(height: AppSpacing.md),
-            Text(hint, style: AppTypography.body.copyWith(color: tokens.muted)),
-          ],
-        ),
       ),
     );
   }
