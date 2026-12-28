@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:zhixing_ai/app_shell.dart';
 import 'package:zhixing_ai/core/ui/route_observer.dart';
 import 'package:zhixing_ai/core/ui/theme.dart';
-import 'package:zhixing_ai/features/dashboard/dashboard_page.dart';
 
 /// 知行AI 根组件
 class ZhixingApp extends StatelessWidget {
@@ -30,8 +30,8 @@ class ZhixingApp extends StatelessWidget {
 
       navigatorObservers: [routeObserver],
 
-      // 首页：Dashboard 面板
-      home: const DashboardPage(),
+      // 应用壳：四项一级入口 + 共享 DashboardProvider
+      home: const AppShell(),
     );
   }
 }

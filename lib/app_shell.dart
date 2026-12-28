@@ -1,0 +1,168 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:zhixing_ai/core/platform/sync_service.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
+import 'package:zhixing_ai/core/ui/route_observer.dart';
+import 'package:zhixing_ai/features/dashboard/dashboard_page.dart';
+import 'package:zhixing_ai/features/dashboard/providers/dashboard_provider.dart';
+
+/// 应用根页壳：四项一级入口与共享的 DashboardProvider。
+///
+/// 数据 owner 从 DashboardPage 上移到这里：今天 / 目标 / 回看展示同一份
+/// `DashboardState`，返回时由壳统一 `load()`，页面不各自创建 provider。
+class AppShell extends StatefulWidget {
+  const AppShell({super.key, this.provider});
+
+  /// 测试注入缝；生产由 AppShell 在 initState 用 SyncService 构造唯一实例。
+  final DashboardProvider? provider;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> with RouteAware {
+  late final DashboardProvider _provider;
+  int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _provider = widget.provider ??
+        DashboardProvider(syncService: context.read<SyncService>());
+    _provider.addListener(_onStateChanged);
+    _provider.load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    routeObserver.subscribe(this, ModalRoute.of(context)!);
+  }
+
+  @override
+  void didPopNext() {
+    _provider.load();
+  }
+
+  @override
+  void dispose() {
+    routeObserver.unsubscribe(this);
+    _provider.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  void _onStateChanged(DashboardState _) {
+    if (mounted) setState(() {});
+  }
+
+  void _select(int index) {
+    if (index == _selectedIndex) return;
+    setState(() => _selectedIndex = index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+
+    return Scaffold(
+      backgroundColor: tokens.paper,
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: [
+          KeyedSubtree(
+            key: const ValueKey('shell-page-today'),
+            child: DashboardPage(provider: _provider),
+          ),
+          KeyedSubtree(
+            key: const ValueKey('shell-page-goals'),
+            child: const _ShellPlaceholder(
+              title: '目标',
+              hint: '全部目标与策略',
+              icon: Icons.flag_outlined,
+            ),
+          ),
+          KeyedSubtree(
+            key: const ValueKey('shell-page-review'),
+            child: const _ShellPlaceholder(
+              title: '回看',
+              hint: '洞察与历史对话',
+              icon: Icons.history_rounded,
+            ),
+          ),
+          KeyedSubtree(
+            key: const ValueKey('shell-page-me'),
+            child: const _ShellPlaceholder(
+              title: '我的',
+              hint: '设置与模型管理',
+              icon: Icons.person_outline_rounded,
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: _select,
+        backgroundColor: tokens.paper,
+        indicatorColor: tokens.sageWash,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        destinations: const [
+          NavigationDestination(
+            key: ValueKey('nav-today'),
+            icon: Icon(Icons.wb_sunny_outlined),
+            selectedIcon: Icon(Icons.wb_sunny_rounded),
+            label: '今天',
+          ),
+          NavigationDestination(
+            key: ValueKey('nav-goals'),
+            icon: Icon(Icons.flag_outlined),
+            selectedIcon: Icon(Icons.flag_rounded),
+            label: '目标',
+          ),
+          NavigationDestination(
+            key: ValueKey('nav-review'),
+            icon: Icon(Icons.history_rounded),
+            label: '回看',
+          ),
+          NavigationDestination(
+            key: ValueKey('nav-me'),
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: '我的',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 第 1 期壳的临时占位；T5–T7 用真实页面替换。
+class _ShellPlaceholder extends StatelessWidget {
+  const _ShellPlaceholder({
+    required this.title,
+    required this.hint,
+    required this.icon,
+  });
+
+  final String title;
+  final String hint;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    return Scaffold(
+      backgroundColor: tokens.paper,
+      appBar: AppBar(title: Text(title)),
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 40, color: tokens.muted),
+            const SizedBox(height: AppSpacing.md),
+            Text(hint, style: AppTypography.body.copyWith(color: tokens.muted)),
+          ],
+        ),
+      ),
+    );
+  }
+}

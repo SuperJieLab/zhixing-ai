@@ -1,7 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:zhixing_ai/core/platform/sync_service.dart';
-import 'package:zhixing_ai/core/ui/route_observer.dart';
 import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
 import 'package:zhixing_ai/features/chat/chat_page.dart';
@@ -16,46 +13,22 @@ import 'package:zhixing_ai/features/model_manager/model_manage_page.dart';
 import 'package:zhixing_ai/features/settings/settings_page.dart';
 
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key});
+  const DashboardPage({super.key, required this.provider});
+
+  /// 由 AppShell 持有的共享 provider；页面不创建、不释放、不订阅。
+  final DashboardProvider provider;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
-class _DashboardPageState extends State<DashboardPage> with RouteAware {
-  /// 同步服务由 composition root 构造、Provider 树持有（页面不直连 core 服务）。
-  late final DashboardProvider _provider =
-      DashboardProvider(syncService: context.read<SyncService>());
+class _DashboardPageState extends State<DashboardPage> {
   final ScrollController _scrollController = ScrollController();
 
   @override
-  void initState() {
-    super.initState();
-    _provider.addListener(_onStateChanged);
-    _provider.load();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    routeObserver.subscribe(this, ModalRoute.of(context)!);
-  }
-
-  @override
   void dispose() {
-    routeObserver.unsubscribe(this);
-    _provider.removeListener(_onStateChanged);
     _scrollController.dispose();
     super.dispose();
-  }
-
-  @override
-  void didPopNext() {
-    _provider.load();
-  }
-
-  void _onStateChanged(DashboardState state) {
-    if (mounted) setState(() {});
   }
 
   void _startNewConversation() {
@@ -98,14 +71,14 @@ class _DashboardPageState extends State<DashboardPage> with RouteAware {
           if (goal.status == GoalStatus.active) ...[
             TextButton(
               onPressed: () {
-                _provider.toggleGoalStatus(goal.id!, GoalStatus.paused);
+                widget.provider.toggleGoalStatus(goal.id!, GoalStatus.paused);
                 Navigator.pop(ctx);
               },
               child: const Text('暂停'),
             ),
             TextButton(
               onPressed: () {
-                _provider.toggleGoalStatus(goal.id!, GoalStatus.completed);
+                widget.provider.toggleGoalStatus(goal.id!, GoalStatus.completed);
                 Navigator.pop(ctx);
               },
               child: const Text('完成'),
@@ -114,7 +87,7 @@ class _DashboardPageState extends State<DashboardPage> with RouteAware {
           if (goal.status == GoalStatus.paused)
             TextButton(
               onPressed: () {
-                _provider.toggleGoalStatus(goal.id!, GoalStatus.active);
+                widget.provider.toggleGoalStatus(goal.id!, GoalStatus.active);
                 Navigator.pop(ctx);
               },
               child: const Text('恢复'),
@@ -130,7 +103,7 @@ class _DashboardPageState extends State<DashboardPage> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    final state = _provider.state;
+    final state = widget.provider.state;
 
     return Scaffold(
       appBar: AppBar(
@@ -232,7 +205,7 @@ class _DashboardPageState extends State<DashboardPage> with RouteAware {
                         builder: (_) => GoalDetailPage(
                           goal: goal,
                           strategies: strategiesByGoal[goal.id] ?? [],
-                          onStrategyToggle: (s) => _provider
+                          onStrategyToggle: (s) => widget.provider
                               .toggleStrategy(s.id!, !s.completed),
                         ),
                       ),
