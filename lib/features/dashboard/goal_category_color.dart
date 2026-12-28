@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
-import 'package:zhixing_ai/core/ui/theme.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 
-/// 目标分类色的唯一来源（原 GoalCard 视觉体随 Today 改版下线）。
+/// 目标分类色的唯一来源；仅用于图标/色块，不作为小字号文字颜色。
 Color goalCategoryColor(GoalCategory category) {
   switch (category) {
     case GoalCategory.career:
-      return AppTheme.primary;
+      return AppTokens.light.sage;
     case GoalCategory.finance:
-      return AppTheme.accent;
+      return AppTokens.light.clayInk;
     case GoalCategory.relationship:
-      return const Color(0xFFD4838A);
+      return AppTokens.light.clayInk;
     case GoalCategory.health:
-      return const Color(0xFF5EA3A0);
+      return AppTokens.light.sage;
     case GoalCategory.growth:
-      return AppTheme.secondary;
+      return AppTokens.light.deepSage;
     case GoalCategory.other:
-      return const Color(0xFF9E9E9E);
+      return AppTokens.light.muted;
   }
 }

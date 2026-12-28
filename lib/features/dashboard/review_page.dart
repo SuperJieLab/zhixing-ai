@@ -56,7 +56,7 @@ class ReviewPage extends StatelessWidget {
                     onPressed: onRetry,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: tokens.sage,
-                      minimumSize: const Size(0, 44),
+                      minimumSize: const Size(0, 48),
                     ),
                     child: const Text('重试'),
                   ),
@@ -121,7 +121,7 @@ class ReviewPage extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         backgroundColor: tokens.sage,
                         foregroundColor: tokens.onDeepSage,
-                        minimumSize: const Size(0, 44),
+                        minimumSize: const Size(0, 48),
                       ),
                       child: const Text('开始第一次对话'),
                     ),

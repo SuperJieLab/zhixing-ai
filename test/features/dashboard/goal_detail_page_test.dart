@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/features/dashboard/goal_detail_page.dart';
 
@@ -88,5 +89,49 @@ void main() {
           .onPressed,
       isNotNull,
     );
+  });
+
+  testWidgets('已完成策略正文为不透明 muted，不能靠 alpha 降低对比', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: GoalDetailPage(
+        goal: _goal(GoalStatus.active),
+        strategies: [_strategy(completed: true)],
+        onStrategyToggle: (_) {},
+        onGoalStatusChange: (_) async {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final text = tester.widget<Text>(find.text('给做产品的朋友发消息'));
+    expect(text.style?.color, AppTokens.light.muted);
+    expect(text.style?.color?.a, 1.0);
+    expect(text.style?.decoration, TextDecoration.lineThrough);
+  });
+
+  testWidgets('策略卡完成/取消先确认：取消不回调、确认才回调', (tester) async {
+    var toggled = 0;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: GoalDetailPage(
+        goal: _goal(GoalStatus.active),
+        strategies: [_strategy()],
+        onStrategyToggle: (_) => toggled++,
+        onGoalStatusChange: (_) async {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('给做产品的朋友发消息'));
+    await tester.pumpAndSettle();
+    expect(find.text('确认完成'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(toggled, 0);
+
+    await tester.tap(find.text('给做产品的朋友发消息'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    expect(toggled, 1);
   });
 }

@@ -144,6 +144,15 @@ abstract final class AppTypography {
     letterSpacing: -0.3,
   );
 
+  /// 今日焦点主句：比页面标题略小，仍是衬线主句。
+  static const TextStyle focusTitle = TextStyle(
+    fontFamily: serifFamily,
+    fontFamilyFallback: serifFallback,
+    fontSize: 22,
+    fontWeight: FontWeight.w600,
+    height: 1.36,
+  );
+
   static const TextStyle sectionTitle = TextStyle(
     fontFamily: serifFamily,
     fontFamilyFallback: serifFallback,

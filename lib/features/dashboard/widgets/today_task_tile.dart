@@ -57,7 +57,7 @@ class TodayTaskTile extends StatelessWidget {
                 onPressed: onToggle,
                 tooltip: completed ? '取消完成' : '完成',
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: Icon(
                   completed
                       ? Icons.check_circle_rounded

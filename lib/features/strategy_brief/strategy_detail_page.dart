@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
-import 'package:zhixing_ai/core/ui/theme.dart';
 
 class StrategyDetailPage extends StatelessWidget {
   final Goal goal;
@@ -15,6 +14,7 @@ class StrategyDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(goal.title),
@@ -24,18 +24,18 @@ class StrategyDetailPage extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.inbox_outlined,
-                      size: 48, color: AppTheme.textSecondary),
-                  const SizedBox(height: 12),
-                  const Text('暂无策略',
-                      style: TextStyle(
-                          fontSize: 15, color: AppTheme.textSecondary)),
-                  const SizedBox(height: 16),
+                  Icon(Icons.inbox_outlined, size: 48, color: tokens.muted),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    '暂无策略',
+                    style: AppTypography.bodyLarge.copyWith(color: tokens.muted),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).maybePop(),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTokens.of(context).sage,
-                      minimumSize: const Size(0, 44),
+                      foregroundColor: tokens.sage,
+                      minimumSize: const Size(0, 48),
                     ),
                     child: const Text('返回上一页'),
                   ),
@@ -43,91 +43,93 @@ class StrategyDetailPage extends StatelessWidget {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
                 if (goal.notes != null && goal.notes!.isNotEmpty) ...[
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpacing.md),
                     decoration: BoxDecoration(
-                      color: AppTheme.primary.withAlpha(10),
-                      borderRadius: BorderRadius.circular(12),
+                      color: tokens.sageWash,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.info_outline,
-                            size: 16, color: AppTheme.primary),
-                        const SizedBox(width: 8),
+                        Icon(Icons.info_outline, size: 16, color: tokens.sage),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
-                          child: Text(goal.notes!,
-                              style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppTheme.textSecondary,
-                                  height: 1.4)),
+                          child: Text(
+                            goal.notes!,
+                            style: AppTypography.body.copyWith(color: tokens.muted),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                 ],
-                const Text('执行策略',
-                    style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                ...strategies.map((s) => Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              s.completed
-                                  ? Icons.check_circle_rounded
-                                  : Icons.radio_button_unchecked,
-                              size: 20,
-                              color: s.completed
-                                  ? AppTheme.primary.withAlpha(120)
-                                  : AppTheme.primary,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  Text(s.description,
-                                      style: TextStyle(
-                                          fontSize: 14,
-                                          height: 1.4,
-                                          color: s.completed
-                                              ? AppTheme.textSecondary
-                                                  .withAlpha(180)
-                                              : AppTheme.textPrimary)),
-                                  if (s.nextStep != null &&
-                                      s.nextStep!.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        const Icon(Icons.arrow_forward,
-                                            size: 12,
-                                            color: AppTheme.textSecondary),
-                                        const SizedBox(width: 4),
-                                        Text('下一步: ${s.nextStep}',
-                                            style: const TextStyle(
-                                                fontSize: 12,
-                                                color:
-                                                    AppTheme.textSecondary)),
-                                      ],
-                                    ),
-                                  ],
+                Text(
+                  '执行策略',
+                  style: AppTypography.sectionTitle.copyWith(color: tokens.ink),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ...strategies.map(
+                  (s) => Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            s.completed
+                                ? Icons.check_circle_rounded
+                                : Icons.radio_button_unchecked,
+                            size: 20,
+                            color: s.completed ? tokens.muted : tokens.sage,
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.description,
+                                  style: AppTypography.body.copyWith(
+                                    color: s.completed ? tokens.muted : tokens.ink,
+                                    decoration: s.completed
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                  ),
+                                ),
+                                if (s.nextStep != null &&
+                                    s.nextStep!.isNotEmpty) ...[
+                                  const SizedBox(height: AppSpacing.xs),
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.arrow_forward,
+                                        size: 12,
+                                        color: tokens.muted,
+                                      ),
+                                      const SizedBox(width: AppSpacing.xs),
+                                      Text(
+                                        '下一步: ${s.nextStep}',
+                                        style: AppTypography.meta.copyWith(
+                                          color: tokens.muted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ],
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    )),
-                const SizedBox(height: 24),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
               ],
             ),
     );

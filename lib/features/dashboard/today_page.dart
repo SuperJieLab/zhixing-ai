@@ -61,7 +61,7 @@ class TodayPage extends StatelessWidget {
               onPressed: () => Navigator.of(dialogContext).pop(false),
               style: TextButton.styleFrom(
                 foregroundColor: tokens.muted,
-                minimumSize: const Size(0, 44),
+                minimumSize: const Size(0, 48),
               ),
               child: const Text('取消'),
             ),
@@ -121,7 +121,7 @@ class TodayPage extends StatelessWidget {
                   onPressed: onRetry,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: tokens.sage,
-                    minimumSize: const Size(0, 44),
+                    minimumSize: const Size(0, 48),
                   ),
                   child: const Text('重试'),
                 ),
@@ -221,7 +221,7 @@ class TodayPage extends StatelessWidget {
                 onPressed: onOpenGoals,
                 style: TextButton.styleFrom(
                   foregroundColor: tokens.sage,
-                  minimumSize: const Size(44, 44),
+                  minimumSize: const Size(48, 48),
                   padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                 ),
                 child: Text(
@@ -286,7 +286,7 @@ class _TodayHeader extends StatelessWidget {
               ),
               style: TextButton.styleFrom(
                 foregroundColor: tokens.sage,
-                minimumSize: const Size(0, 44),
+                minimumSize: const Size(0, 48),
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                 visualDensity: VisualDensity.compact,
               ),
@@ -345,7 +345,7 @@ class _NoFocusCard extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: tokens.sage,
               foregroundColor: tokens.onDeepSage,
-              minimumSize: const Size(0, 44),
+              minimumSize: const Size(0, 48),
             ),
             child: const Text('开始第一次对话'),
           ),
@@ -354,7 +354,7 @@ class _NoFocusCard extends StatelessWidget {
             onPressed: onOpenGoals,
             style: TextButton.styleFrom(
               foregroundColor: tokens.sage,
-              minimumSize: const Size(0, 44),
+              minimumSize: const Size(0, 48),
             ),
             child: const Text('看看我的目标'),
           ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
-import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/features/dashboard/goal_category_color.dart';
 
 class GoalDetailPage extends StatefulWidget {
@@ -115,8 +114,16 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(strategy.completed ? '取消完成' : '确认完成'),
-        content: Text(strategy.description),
+        backgroundColor: AppTokens.of(context).card,
+        title: Text(
+          strategy.completed ? '取消完成' : '确认完成',
+          style: AppTypography.sectionTitle
+              .copyWith(color: AppTokens.of(context).ink),
+        ),
+        content: Text(
+          strategy.description,
+          style: AppTypography.body.copyWith(color: AppTokens.of(context).muted),
+        ),
         actions: [
           TextButton(
             onPressed: () {
@@ -133,6 +140,9 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
+            style: TextButton.styleFrom(
+              foregroundColor: AppTokens.of(context).muted,
+            ),
             child: const Text('取消'),
           ),
         ],
@@ -174,9 +184,9 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
-          _buildHeader(catColor, completedCount, progress),
+          _buildHeader(tokens, completedCount, progress),
           if (_strategies.isEmpty) ...[
             const SizedBox(height: AppSpacing.xl),
             Text(
@@ -193,34 +203,34 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
               onPressed: () => Navigator.of(context).maybePop(),
               style: OutlinedButton.styleFrom(
                 foregroundColor: tokens.sage,
-                minimumSize: const Size(0, 44),
+                minimumSize: const Size(0, 48),
               ),
               child: const Text('返回上一页'),
             ),
           ],
           if (_strategies.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            const Text('执行策略',
-                style:
-                    TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.xl),
+            Text(
+              '执行策略',
+              style: AppTypography.sectionTitle.copyWith(color: tokens.ink),
+            ),
+            const SizedBox(height: AppSpacing.sm),
             ..._strategies
-                .map((s) => _buildStrategyCard(s, catColor)),
+                .map((s) => _buildStrategyCard(s, catColor, tokens)),
           ],
-          const SizedBox(height: 40),
+          const SizedBox(height: AppSpacing.xxxl),
         ],
       ),
     );
   }
 
-  Widget _buildHeader(
-      Color catColor, int completedCount, double progress) {
+  Widget _buildHeader(AppTokens tokens, int completedCount, double progress) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: catColor.withAlpha(12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: catColor.withAlpha(30), width: 1),
+        color: tokens.card,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: tokens.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,52 +238,51 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
           Row(
             children: [
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: catColor.withAlpha(30),
-                  borderRadius: BorderRadius.circular(6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
                 ),
-                child: Text(_categoryLabel(widget.goal.category),
-                    style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: catColor)),
+                decoration: BoxDecoration(
+                  color: tokens.sageWash,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: Text(
+                  _categoryLabel(widget.goal.category),
+                  style: AppTypography.label.copyWith(color: tokens.ink),
+                ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               if (widget.goal.deadline != null)
-                Text('截止: ${widget.goal.deadline}',
-                    style: const TextStyle(
-                        fontSize: 11, color: AppTheme.textSecondary)),
+                Text(
+                  '截止: ${widget.goal.deadline}',
+                  style: AppTypography.meta.copyWith(color: tokens.muted),
+                ),
             ],
           ),
           if (widget.goal.notes != null &&
               widget.goal.notes!.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(widget.goal.notes!,
-                style: const TextStyle(
-                    fontSize: 13,
-                    color: AppTheme.textSecondary,
-                    height: 1.4)),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              widget.goal.notes!,
+              style: AppTypography.body.copyWith(color: tokens.muted),
+            ),
           ],
           if (_strategies.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Row(
               children: [
-                Text('$completedCount / ${_strategies.length} 已完成',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: catColor)),
-                const SizedBox(width: 8),
+                Text(
+                  '$completedCount / ${_strategies.length} 已完成',
+                  style: AppTypography.meta.copyWith(color: tokens.muted),
+                ),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                     child: LinearProgressIndicator(
                       value: progress,
-                      backgroundColor: catColor.withAlpha(25),
-                      valueColor:
-                          AlwaysStoppedAnimation<Color>(catColor),
+                      backgroundColor: tokens.sageWash,
+                      valueColor: AlwaysStoppedAnimation<Color>(tokens.sage),
                       minHeight: 4,
                     ),
                   ),
@@ -286,14 +295,18 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
     );
   }
 
-  Widget _buildStrategyCard(Strategy strategy, Color catColor) {
+  Widget _buildStrategyCard(
+    Strategy strategy,
+    Color catColor,
+    AppTokens tokens,
+  ) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: InkWell(
         onTap: () => _toggleStrategy(strategy),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -302,32 +315,29 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
                     ? Icons.check_circle_rounded
                     : Icons.radio_button_unchecked,
                 size: 20,
-                color: strategy.completed
-                    ? catColor.withAlpha(120)
-                    : catColor,
+                color: strategy.completed ? tokens.muted : catColor,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(strategy.description,
-                        style: TextStyle(
-                            fontSize: 14,
-                            height: 1.4,
-                            color: strategy.completed
-                                ? AppTheme.textSecondary.withAlpha(180)
-                                : AppTheme.textPrimary,
-                            decoration: strategy.completed
-                                ? TextDecoration.lineThrough
-                                : null)),
+                    Text(
+                      strategy.description,
+                      style: AppTypography.body.copyWith(
+                        color: strategy.completed ? tokens.muted : tokens.ink,
+                        decoration: strategy.completed
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
+                    ),
                     if (strategy.nextStep != null &&
                         strategy.nextStep!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text('下一步: ${strategy.nextStep}',
-                          style: const TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.textSecondary)),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        '下一步: ${strategy.nextStep}',
+                        style: AppTypography.meta.copyWith(color: tokens.muted),
+                      ),
                     ],
                   ],
                 ),

@@ -53,9 +53,7 @@ class TodayFocusCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
               Text(
                 strategy.description,
-                style: AppTypography.pageTitle.copyWith(
-                  fontSize: 22,
-                  height: 1.36,
+                style: AppTypography.focusTitle.copyWith(
                   color: tokens.onDeepSage,
                 ),
               ),

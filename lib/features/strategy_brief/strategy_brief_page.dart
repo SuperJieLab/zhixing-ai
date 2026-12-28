@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import 'package:zhixing_ai/core/data/models/conversation.dart';
 import 'package:zhixing_ai/core/model_gateway.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
-import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/features/strategy_brief/providers/strategy_brief_provider.dart';
 import 'package:zhixing_ai/features/strategy_brief/strategy_detail_page.dart';
 
@@ -70,9 +69,9 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('分析结果'),
+        title: Text('分析结果'),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
@@ -85,14 +84,14 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
     switch (state.status) {
       case BriefStatus.loading:
       case BriefStatus.extracting:
-        return const Center(
+        return Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               CircularProgressIndicator(),
-              SizedBox(height: 16),
+              SizedBox(height: AppSpacing.lg),
               Text('助手正在分析本次对话...',
-                  style: TextStyle(color: AppTheme.textSecondary)),
+                  style: TextStyle(color: AppTokens.light.muted)),
             ],
           ),
         );
@@ -100,29 +99,29 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
       case BriefStatus.noContent:
         return Center(
           child: Padding(
-            padding: const EdgeInsets.all(32),
+            padding: EdgeInsets.all(AppSpacing.xxl),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.chat_bubble_outline,
-                    size: 48, color: AppTheme.textSecondary),
-                const SizedBox(height: 16),
-                const Text('本次对话未发现新的建议',
-                    style: TextStyle(fontSize: 16, color: AppTheme.textPrimary)),
-                const SizedBox(height: 8),
-                const Text(
+                Icon(Icons.chat_bubble_outline,
+                    size: 48, color: AppTokens.light.muted),
+                SizedBox(height: AppSpacing.lg),
+                Text('本次对话未发现新的建议',
+                    style: TextStyle(fontSize: AppTypography.sectionTitle.fontSize, color: AppTokens.light.ink)),
+                SizedBox(height: AppSpacing.sm),
+                Text(
                   '这次聊的内容比较轻松，助手没有提取到新的目标或策略。',
-                  style: TextStyle(color: AppTheme.textSecondary),
+                  style: TextStyle(color: AppTokens.light.muted),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 24),
+                SizedBox(height: AppSpacing.xl),
                 OutlinedButton(
                   onPressed: _returnToToday,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: tokens.sage,
-                    minimumSize: const Size(0, 44),
+                    minimumSize: Size(0, 44),
                   ),
-                  child: const Text('回到今天'),
+                  child: Text('回到今天'),
                 ),
               ],
             ),
@@ -137,30 +136,30 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline,
-                  size: 48, color: AppTheme.textSecondary),
-              const SizedBox(height: 16),
+              Icon(Icons.error_outline,
+                  size: 48, color: AppTokens.light.muted),
+              SizedBox(height: AppSpacing.lg),
               Text(state.errorMessage ?? '分析失败',
-                  style: const TextStyle(color: AppTheme.textSecondary)),
-              const SizedBox(height: 24),
+                  style: TextStyle(color: AppTokens.light.muted)),
+              SizedBox(height: AppSpacing.xl),
               FilledButton.icon(
                 onPressed: () => _provider.extract(),
                 style: FilledButton.styleFrom(
                   backgroundColor: tokens.sage,
                   foregroundColor: tokens.onDeepSage,
-                  minimumSize: const Size(0, 44),
+                  minimumSize: Size(0, 44),
                 ),
-                icon: const Icon(Icons.refresh),
-                label: const Text('重试'),
+                icon: Icon(Icons.refresh),
+                label: Text('重试'),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: AppSpacing.sm),
               OutlinedButton(
                 onPressed: _returnToToday,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: tokens.sage,
-                  minimumSize: const Size(0, 44),
+                  minimumSize: Size(0, 44),
                 ),
-                child: const Text('回到今天'),
+                child: Text('回到今天'),
               ),
             ],
           ),
@@ -176,31 +175,31 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
         extraction.crossPatterns.length;
 
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('助手从本次对话中发现了 $totalItems 条建议',
-                  style: const TextStyle(
-                      fontSize: 14,
-                      color: AppTheme.textSecondary,
+                  style: TextStyle(
+                      fontSize: AppTypography.body.fontSize,
+                      color: AppTokens.light.muted,
                       fontWeight: FontWeight.w500)),
-              const SizedBox(height: 4),
+              SizedBox(height: AppSpacing.xs),
               Text('已处理 ${processedBriefCount(state)} / $totalItems',
                   style: AppTypography.meta.copyWith(color: tokens.muted)),
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        SizedBox(height: AppSpacing.xl),
 
         // Zone 1: 新目标
         if (extraction.newGoals.isNotEmpty) ...[
           _buildSectionHeader('新目标', Icons.flag_rounded,
               count: extraction.newGoals.length),
-          const SizedBox(height: 8),
+          SizedBox(height: AppSpacing.sm),
           ...extraction.newGoals.asMap().entries.map((entry) {
             final goal = entry.value;
             final strategiesForGoal = extraction.strategies
@@ -209,10 +208,10 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
 
             return Padding(
               padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
               child: Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(14),
+                  padding: EdgeInsets.all(AppSpacing.lg),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -220,56 +219,56 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                         children: [
                           Expanded(
                             child: Text(goal.title,
-                                style: const TextStyle(
-                                    fontSize: 15,
+                                style: TextStyle(
+                                    fontSize: AppTypography.bodyLarge.fontSize,
                                     fontWeight: FontWeight.w600)),
                           ),
                         ],
                       ),
                       if (goal.notes != null && goal.notes!.isNotEmpty) ...[
-                        const SizedBox(height: 4),
+                        SizedBox(height: AppSpacing.xs),
                         Text(goal.notes!,
-                            style: const TextStyle(
-                                fontSize: 13,
-                                color: AppTheme.textSecondary)),
+                            style: TextStyle(
+                                fontSize: AppTypography.body.fontSize,
+                                color: AppTokens.light.muted)),
                       ],
                       if (strategiesForGoal.isNotEmpty) ...[
-                        const SizedBox(height: 8),
+                        SizedBox(height: AppSpacing.sm),
                         ...strategiesForGoal.map((s) => Padding(
                               padding:
-                                  const EdgeInsets.only(bottom: 2),
+                                  EdgeInsets.only(bottom: AppSpacing.xs),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.task_alt,
+                                  Icon(Icons.task_alt,
                                       size: 14,
-                                      color: AppTheme.primary),
-                                  const SizedBox(width: 6),
+                                      color: AppTokens.light.sage),
+                                  SizedBox(width: AppSpacing.sm),
                                   Expanded(
                                     child: Text(s.description,
-                                        style: const TextStyle(
-                                            fontSize: 13)),
+                                        style: TextStyle(
+                                            fontSize: AppTypography.body.fontSize)),
                                   ),
                                 ],
                               ),
                             )),
                       ],
-                      const SizedBox(height: 12),
+                      SizedBox(height: AppSpacing.md),
                       if (state.confirmedNewGoals.contains(entry.key))
                         Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md, vertical: AppSpacing.xs),
                               decoration: BoxDecoration(
-                                color: AppTheme.primary.withAlpha(15),
-                                borderRadius: BorderRadius.circular(6),
+                                color: AppTokens.light.sage.withAlpha(15),
+                                borderRadius: BorderRadius.circular(AppRadius.sm),
                               ),
-                              child: const Text('已添加',
+                              child: Text('已添加',
                                   style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: AppTypography.meta.fontSize,
                                       fontWeight: FontWeight.w500,
-                                      color: AppTheme.primary)),
+                                      color: AppTokens.light.sage)),
                             ),
                           ],
                         )
@@ -278,17 +277,17 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md, vertical: AppSpacing.xs),
                               decoration: BoxDecoration(
-                                color: AppTheme.textSecondary.withAlpha(15),
-                                borderRadius: BorderRadius.circular(6),
+                                color: AppTokens.light.muted.withAlpha(15),
+                                borderRadius: BorderRadius.circular(AppRadius.sm),
                               ),
-                              child: const Text('已忽略',
+                              child: Text('已忽略',
                                   style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: AppTypography.meta.fontSize,
                                       fontWeight: FontWeight.w500,
-                                      color: AppTheme.textSecondary)),
+                                      color: AppTokens.light.muted)),
                             ),
                           ],
                         )
@@ -299,15 +298,15 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                             TextButton(
                               onPressed: () =>
                                   _provider.ignoreNewGoal(entry.key),
-                              child: const Text('忽略',
+                              child: Text('忽略',
                                   style: TextStyle(
-                                      color: AppTheme.textSecondary)),
+                                      color: AppTokens.light.muted)),
                             ),
-                            const SizedBox(width: 8),
+                            SizedBox(width: AppSpacing.sm),
                             FilledButton(
                               onPressed: () =>
                                   _provider.confirmNewGoal(entry.key),
-                              child: const Text('确认'),
+                              child: Text('确认'),
                             ),
                           ],
                         ),
@@ -317,15 +316,15 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
               ),
             );
           }),
-          const SizedBox(height: 16),
+          SizedBox(height: AppSpacing.lg),
         ],
 
         // Zone 2: 已有目标变更
         if (extraction.goalUpdates.isNotEmpty) ...[
           _buildSectionHeader('已有目标变更', Icons.update_rounded,
               count: extraction.goalUpdates.length,
-              chipColor: AppTheme.secondary),
-          const SizedBox(height: 8),
+              chipColor: AppTokens.light.clayInk),
+          SizedBox(height: AppSpacing.sm),
           ...extraction.goalUpdates.asMap().entries.map((entry) {
             final update = entry.value;
             final relatedGoal = matchGoal(state.existingGoals,
@@ -333,10 +332,10 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
 
             return Padding(
               padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
               child: Card(
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   onTap: relatedGoal != null
                       ? () async {
                           // 详情页展示该目标在库中的真实策略（原为恒空死表达式，
@@ -356,7 +355,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                         }
                       : null,
                   child: Padding(
-                    padding: const EdgeInsets.all(14),
+                    padding: EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -364,56 +363,56 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                           children: [
                             Expanded(
                               child: Text(update.goalTitle,
-                                  style: const TextStyle(
-                                      fontSize: 15,
+                                  style: TextStyle(
+                                      fontSize: AppTypography.bodyLarge.fontSize,
                                       fontWeight: FontWeight.w600)),
                             ),
                             if (relatedGoal != null)
-                              const Icon(Icons.chevron_right,
+                              Icon(Icons.chevron_right,
                                   size: 18,
-                                  color: AppTheme.textSecondary),
+                                  color: AppTokens.light.muted),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        SizedBox(height: AppSpacing.xs),
                         if (update.newStatus != null)
                           Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                            padding: EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                             decoration: BoxDecoration(
-                              color: AppTheme.accent.withAlpha(25),
+                              color: AppTokens.light.clayInk.withAlpha(25),
                               borderRadius:
-                                  BorderRadius.circular(4),
+                                  BorderRadius.circular(AppRadius.sm),
                             ),
                             child: Text(
                                 '建议 → ${update.newStatus!.name}',
-                                style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppTheme.accent)),
+                                style: TextStyle(
+                                    fontSize: AppTypography.meta.fontSize,
+                                    color: AppTokens.light.clayInk)),
                           ),
                         if (update.reason.isNotEmpty) ...[
-                          const SizedBox(height: 6),
+                          SizedBox(height: AppSpacing.sm),
                           Text(update.reason,
-                              style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppTheme.textSecondary)),
+                              style: TextStyle(
+                                  fontSize: AppTypography.body.fontSize,
+                                  color: AppTokens.light.muted)),
                         ],
-                        const SizedBox(height: 12),
+                        SizedBox(height: AppSpacing.md),
                         if (state.confirmedGoalUpdates.contains(entry.key))
                           Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 4),
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md, vertical: AppSpacing.xs),
                                 decoration: BoxDecoration(
-                                  color: AppTheme.primary.withAlpha(15),
-                                  borderRadius: BorderRadius.circular(6),
+                                  color: AppTokens.light.sage.withAlpha(15),
+                                  borderRadius: BorderRadius.circular(AppRadius.sm),
                                 ),
-                                child: const Text('已应用',
+                                child: Text('已应用',
                                     style: TextStyle(
-                                        fontSize: 12,
+                                        fontSize: AppTypography.meta.fontSize,
                                         fontWeight: FontWeight.w500,
-                                        color: AppTheme.primary)),
+                                        color: AppTokens.light.sage)),
                               ),
                             ],
                           )
@@ -422,17 +421,17 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 4),
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md, vertical: AppSpacing.xs),
                                 decoration: BoxDecoration(
-                                  color: AppTheme.textSecondary.withAlpha(15),
-                                  borderRadius: BorderRadius.circular(6),
+                                  color: AppTokens.light.muted.withAlpha(15),
+                                  borderRadius: BorderRadius.circular(AppRadius.sm),
                                 ),
-                                child: const Text('已忽略',
+                                child: Text('已忽略',
                                     style: TextStyle(
-                                        fontSize: 12,
+                                        fontSize: AppTypography.meta.fontSize,
                                         fontWeight: FontWeight.w500,
-                                        color: AppTheme.textSecondary)),
+                                        color: AppTokens.light.muted)),
                               ),
                             ],
                           )
@@ -443,15 +442,15 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                               TextButton(
                                 onPressed: () =>
                                     _provider.ignoreGoalUpdate(entry.key),
-                                child: const Text('忽略',
+                                child: Text('忽略',
                                     style: TextStyle(
-                                        color: AppTheme.textSecondary)),
+                                        color: AppTokens.light.muted)),
                               ),
-                              const SizedBox(width: 8),
+                              SizedBox(width: AppSpacing.sm),
                               FilledButton(
                                 onPressed: () =>
                                     _provider.confirmGoalUpdate(entry.key),
-                                child: const Text('确认'),
+                                child: Text('确认'),
                               ),
                             ],
                           ),
@@ -462,28 +461,28 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
               ),
             );
           }),
-          const SizedBox(height: 16),
+          SizedBox(height: AppSpacing.lg),
         ],
 
         // Zone 3: 洞察
         if (extraction.crossPatterns.isNotEmpty) ...[
           _buildSectionHeader('洞察', Icons.lightbulb_rounded,
               count: extraction.crossPatterns.length,
-              chipColor: AppTheme.accent),
-          const SizedBox(height: 8),
+              chipColor: AppTokens.light.clayInk),
+          SizedBox(height: AppSpacing.sm),
           ...extraction.crossPatterns.asMap().entries.map((entry) {
             final pattern = entry.value;
             return Padding(
               padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFAF6EF),
-                  borderRadius: BorderRadius.circular(12),
+                  color: AppTokens.light.paper,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   border:
-                      Border.all(color: const Color(0xFFE6DDCE), width: 1),
+                      Border.all(color: AppTokens.light.line, width: 1),
                 ),
-                padding: const EdgeInsets.all(14),
+                padding: EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -494,48 +493,48 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                           width: 36,
                           height: 36,
                           decoration: BoxDecoration(
-                            color: AppTheme.accent.withAlpha(30),
-                            borderRadius: BorderRadius.circular(10),
+                            color: AppTokens.light.clayInk.withAlpha(30),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                           ),
-                          child: const Icon(Icons.lightbulb_rounded,
-                              size: 18, color: AppTheme.accent),
+                          child: Icon(Icons.lightbulb_rounded,
+                              size: 18, color: AppTokens.light.clayInk),
                         ),
-                        const SizedBox(width: 12),
+                        SizedBox(width: AppSpacing.md),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(pattern.label,
-                                  style: const TextStyle(
-                                      fontSize: 14,
+                                  style: TextStyle(
+                                      fontSize: AppTypography.body.fontSize,
                                       fontWeight: FontWeight.w600)),
-                              const SizedBox(height: 4),
+                              SizedBox(height: AppSpacing.xs),
                               Text(pattern.description,
-                                  style: const TextStyle(
-                                      fontSize: 13,
-                                      color: AppTheme.textSecondary)),
+                                  style: TextStyle(
+                                      fontSize: AppTypography.body.fontSize,
+                                      color: AppTokens.light.muted)),
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: AppSpacing.md),
                     if (state.confirmedInsights.contains(entry.key))
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
+                            padding: EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md, vertical: AppSpacing.xs),
                             decoration: BoxDecoration(
-                              color: AppTheme.primary.withAlpha(15),
-                              borderRadius: BorderRadius.circular(6),
+                              color: AppTokens.light.sage.withAlpha(15),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                             ),
-                            child: const Text('已添加',
+                            child: Text('已添加',
                                 style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: AppTypography.meta.fontSize,
                                     fontWeight: FontWeight.w500,
-                                    color: AppTheme.primary)),
+                                    color: AppTokens.light.sage)),
                           ),
                         ],
                       )
@@ -544,17 +543,17 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
+                            padding: EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md, vertical: AppSpacing.xs),
                             decoration: BoxDecoration(
-                              color: AppTheme.textSecondary.withAlpha(15),
-                              borderRadius: BorderRadius.circular(6),
+                              color: AppTokens.light.muted.withAlpha(15),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                             ),
-                            child: const Text('已忽略',
+                            child: Text('已忽略',
                                 style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: AppTypography.meta.fontSize,
                                     fontWeight: FontWeight.w500,
-                                    color: AppTheme.textSecondary)),
+                                    color: AppTokens.light.muted)),
                           ),
                         ],
                       )
@@ -565,15 +564,15 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                           TextButton(
                             onPressed: () =>
                                 _provider.ignoreInsight(entry.key),
-                            child: const Text('忽略',
+                            child: Text('忽略',
                                 style: TextStyle(
-                                    color: AppTheme.textSecondary)),
+                                    color: AppTokens.light.muted)),
                           ),
-                          const SizedBox(width: 8),
+                          SizedBox(width: AppSpacing.sm),
                           FilledButton(
                             onPressed: () =>
                                 _provider.confirmInsight(entry.key),
-                            child: const Text('保留'),
+                            child: Text('保留'),
                           ),
                         ],
                       ),
@@ -582,51 +581,50 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
               ),
             );
           }),
-          const SizedBox(height: 16),
+          SizedBox(height: AppSpacing.lg),
         ],
 
-        const SizedBox(height: 8),
+        SizedBox(height: AppSpacing.sm),
         Center(
           child: OutlinedButton.icon(
             onPressed: _returnToToday,
             style: OutlinedButton.styleFrom(
               foregroundColor: tokens.sage,
-              minimumSize: const Size(0, 44),
+              minimumSize: Size(0, 44),
             ),
-            icon: const Icon(Icons.wb_sunny_outlined),
-            label: const Text('回到今天'),
+            icon: Icon(Icons.wb_sunny_outlined),
+            label: Text('回到今天'),
           ),
         ),
-        const SizedBox(height: 32),
+        SizedBox(height: AppSpacing.xxl),
       ],
     );
   }
 
   Widget _buildSectionHeader(String title, IconData icon,
-      {int count = 0, Color chipColor = AppTheme.primary}) {
+      {int count = 0, Color? chipColor}) {
+    final color = chipColor ?? AppTokens.light.sage;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: chipColor),
-          const SizedBox(width: 6),
+          Icon(icon, size: 18, color: color),
+          SizedBox(width: AppSpacing.sm),
           Text(title,
-              style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.textPrimary)),
-          const SizedBox(width: 8),
+              style: AppTypography.sectionTitle
+                  .copyWith(color: AppTokens.light.ink)),
+          SizedBox(width: AppSpacing.sm),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
             decoration: BoxDecoration(
-              color: chipColor.withAlpha(20),
-              borderRadius: BorderRadius.circular(8),
+              color: color.withAlpha(20),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Text('$count',
                 style: TextStyle(
-                    fontSize: 11,
+                    fontSize: AppTypography.meta.fontSize,
                     fontWeight: FontWeight.w600,
-                    color: chipColor)),
+                    color: color)),
           ),
         ],
       ),

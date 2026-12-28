@@ -73,7 +73,7 @@ class TodaySetupCard extends StatelessWidget {
             onPressed: action,
             style: OutlinedButton.styleFrom(
               foregroundColor: tokens.sage,
-              minimumSize: const Size(0, 44),
+              minimumSize: const Size(0, 48),
             ),
             child: Text(buttonText),
           ),
