@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
 import 'package:zhixing_ai/core/platform/sync_service.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/core/ui/route_observer.dart';
-import 'package:zhixing_ai/features/dashboard/dashboard_page.dart';
+import 'package:zhixing_ai/features/chat/chat_page.dart';
+import 'package:zhixing_ai/features/dashboard/goal_detail_page.dart';
 import 'package:zhixing_ai/features/dashboard/providers/dashboard_provider.dart';
+import 'package:zhixing_ai/features/dashboard/today_page.dart';
 
 /// 应用根页壳：四项一级入口与共享的 DashboardProvider。
 ///
@@ -60,6 +63,34 @@ class _AppShellState extends State<AppShell> with RouteAware {
     setState(() => _selectedIndex = index);
   }
 
+  void _openGoal(Goal goal) {
+    final strategies = _provider.state.strategies
+        .where((s) => s.goalId == goal.id)
+        .toList();
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => GoalDetailPage(
+          goal: goal,
+          strategies: strategies,
+          onStrategyToggle: (s) =>
+              _provider.toggleStrategy(s.id!, !s.completed),
+        ),
+      ),
+    );
+  }
+
+  void _startNewConversation() {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => const ChatPage(topic: ''),
+      ),
+    );
+  }
+
+  void _openGoals() => _select(1);
+
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
@@ -71,7 +102,16 @@ class _AppShellState extends State<AppShell> with RouteAware {
         children: [
           KeyedSubtree(
             key: const ValueKey('shell-page-today'),
-            child: DashboardPage(provider: _provider),
+            child: TodayPage(
+              state: _provider.state,
+              todayFocus: _provider.todayFocus,
+              onOpenGoal: _openGoal,
+              onStartConversation: _startNewConversation,
+              onOpenGoals: _openGoals,
+              onRetry: () {
+                _provider.load();
+              },
+            ),
           ),
           KeyedSubtree(
             key: const ValueKey('shell-page-goals'),

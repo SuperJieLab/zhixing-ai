@@ -2,6 +2,7 @@ import 'package:zhixing_ai/core/logger.dart';
 import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
 import 'package:zhixing_ai/core/data/repository/dashboard_repository.dart';
 import 'package:zhixing_ai/core/platform/sync_service.dart';
+import 'package:zhixing_ai/features/dashboard/engine/today_focus.dart';
 
 /// Dashboard 状态管理
 ///
@@ -61,6 +62,11 @@ class DashboardProvider {
 
   DashboardState _state = DashboardState();
   DashboardState get state => _state;
+
+  /// 由当前目标 / 策略派生，不落库；排序与选择规则见 today_focus.dart。
+  TodayFocus? get todayFocus {
+    return selectTodayFocus(_state.goals, _state.strategies);
+  }
 
   final List<void Function(DashboardState)> _listeners = [];
 
