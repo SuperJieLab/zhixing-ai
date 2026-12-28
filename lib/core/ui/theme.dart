@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_tokens.dart';
+
 /// 应用主题配置类
 ///
 /// 定义整个 App 的视觉风格，包括颜色体系、字体层级、卡片样式等。
@@ -143,6 +145,9 @@ class AppTheme {
         // surfaceTintColor 设为透明，避免 Material 3 自动叠加着色
         surfaceTintColor: Colors.transparent,
       ),
+
+      // 方向 A 的语义 token（新页面读取；旧 AppTheme 常量留到第 3 期清理）。
+      extensions: const [AppTokens.light],
     );
   }
 }
