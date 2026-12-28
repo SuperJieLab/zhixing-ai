@@ -367,6 +367,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(provider.state.strategies.single.completed, isTrue);
+
+    final todayScroll = find
+        .descendant(
+          of: find.byKey(const ValueKey('shell-page-today')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('today-task-toggle-11')),
+      200,
+      scrollable: todayScroll,
+    );
+    await tester.tap(find.byKey(const ValueKey('today-task-toggle-11')));
+    await tester.pumpAndSettle();
+    expect(find.text('取消完成这条策略？'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '取消完成'));
+    await tester.pumpAndSettle();
+    expect(provider.state.strategies.single.completed, isFalse);
   });
 
   testWidgets('AppShell：Today 焦点进入 GoalDetail，确认完成走 provider 级联', (tester) async {

@@ -173,6 +173,8 @@ void main() {
       expect(tile, findsOneWidget);
       expect(find.descendant(of: tile, matching: find.textContaining('优先级 5')),
           findsOneWidget);
+      expect(find.descendant(of: tile, matching: find.textContaining('职业转型')),
+          findsOneWidget);
       expect(find.descendant(of: tile, matching: find.textContaining('2027-01-31')),
           findsOneWidget);
       expect(find.descendant(of: tile, matching: find.textContaining('下一步')),

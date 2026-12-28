@@ -159,6 +159,12 @@ void main() {
     final provider = DashboardProvider(repository: repo, syncService: _NoopSync());
     await provider.load();
     expect(provider.todayCompletedTasks.map((s) => s.id), [11]);
+
+    repo.strategies = [
+      _strategy(15, goalId: 1, completed: true),
+    ];
+    await provider.load();
+    expect(provider.todayCompletedTasks.map((s) => s.id), [15]);
   });
 }
 

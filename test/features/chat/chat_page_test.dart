@@ -38,6 +38,18 @@ class _EmptyDashboardRepo extends DashboardRepository {
   Future<List<Goal>> getActiveGoals() async => const [];
 }
 
+class _ExternalNotifyChatProvider extends ChatProvider {
+  _ExternalNotifyChatProvider({
+    required super.topic,
+    required super.gateway,
+    required super.conversation,
+    required super.conversationService,
+    required super.dashboardRepo,
+  });
+
+  void notifyChanged() => notifyListeners();
+}
+
 Conversation _emptyConversation() => Conversation(
       id: 1,
       topic: '滚动',
@@ -270,6 +282,148 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
+    expect(position.pixels, closeTo(position.maxScrollExtent, 2));
+  });
+
+  testWidgets('上滑后发送新消息恢复贴底跟随', (tester) async {
+    tester.view.physicalSize = const Size(390, 420);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final llm = FakeLlm()..ready = true;
+    llm.markReadiness(const LlmReadiness.ready());
+    final gateway = FakeGateway(llm: llm);
+    final response = StreamController<String>();
+    addTearDown(response.close);
+    llm.onConverse = (_) => response.stream;
+
+    final conversation = Conversation(
+      id: 1,
+      topic: '滚动',
+      messages: List.generate(
+        10,
+        (i) => ChatMessage(
+          role: i.isEven ? MessageRole.ai : MessageRole.user,
+          content: '历史消息 $i：${'这是用于撑开滚动区域的长文本。' * 6}',
+          round: 1,
+        ),
+      ),
+      createdAt: DateTime(2026, 1, 1),
+      updatedAt: DateTime(2026, 1, 1),
+    );
+    final provider = ChatProvider(
+      topic: '滚动',
+      conversation: conversation,
+      conversationService: _NoopConversationService(),
+      dashboardRepo: _EmptyDashboardRepo(),
+      gateway: gateway,
+    );
+    await tester.pumpWidget(Provider<ModelGateway>.value(
+      value: gateway,
+      child: MaterialApp(
+        home: ChatPage(
+          topic: '滚动',
+          providerFactory: ({required String topic, Conversation? conversation}) =>
+              provider,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    ScrollableState scrollState() => tester.state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+    final position = scrollState().position;
+    expect(position.maxScrollExtent, greaterThan(100));
+    expect(position.pixels, greaterThanOrEqualTo(position.maxScrollExtent - 40));
+
+    await tester.drag(find.byType(ListView), const Offset(0, 220));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(position.pixels, lessThan(position.maxScrollExtent - 30));
+
+    await tester.enterText(find.byType(TextField), '再开始一次');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    response.add('新回复的一段内容。\n');
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(position.pixels, closeTo(position.maxScrollExtent, 2));
+  });
+
+  testWidgets('尾条内容替换（长度不变）也触发贴底跟随', (tester) async {
+    tester.view.physicalSize = const Size(390, 420);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final llm = FakeLlm()..ready = true;
+    llm.markReadiness(const LlmReadiness.ready());
+    final gateway = FakeGateway(llm: llm);
+    final original = '字' * 400;
+    final conversation = Conversation(
+      id: 2,
+      topic: '替换',
+      messages: [
+        ChatMessage(role: MessageRole.ai, content: original, round: 1),
+      ],
+      createdAt: DateTime(2026, 1, 1),
+      updatedAt: DateTime(2026, 1, 1),
+    );
+    final provider = _ExternalNotifyChatProvider(
+      topic: '替换',
+      gateway: gateway,
+      conversation: conversation,
+      conversationService: _NoopConversationService(),
+      dashboardRepo: _EmptyDashboardRepo(),
+    );
+    await tester.pumpWidget(Provider<ModelGateway>.value(
+      value: gateway,
+      child: MaterialApp(
+        home: ChatPage(
+          topic: '替换',
+          providerFactory: ({required String topic, Conversation? conversation}) =>
+              provider,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    ScrollableState scrollState() => tester.state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+    final position = scrollState().position;
+    expect(position.maxScrollExtent, greaterThan(100));
+    expect(position.pixels, closeTo(position.maxScrollExtent, 2));
+    final oldMax = position.maxScrollExtent;
+
+    final replacement = '字\n' * 200;
+    expect(replacement.length, original.length);
+    conversation.messages[conversation.messages.length - 1] =
+        ChatMessage(role: MessageRole.ai, content: replacement, round: 1);
+    provider.notifyChanged();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(position.maxScrollExtent, greaterThan(oldMax));
     expect(position.pixels, closeTo(position.maxScrollExtent, 2));
   });
 }

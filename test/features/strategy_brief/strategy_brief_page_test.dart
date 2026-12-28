@@ -168,4 +168,38 @@ void main() {
     await tester.pump();
     expect(returned, 1);
   });
+
+  test('processedBriefCount 六个确认/忽略集合都计数且同索引不重复', () {
+    final state = StrategyBriefState(
+      confirmedNewGoals: {0},
+      ignoredNewGoals: {1},
+      confirmedGoalUpdates: {0},
+      ignoredGoalUpdates: {2},
+      confirmedInsights: {0},
+      ignoredInsights: {3},
+    );
+    expect(processedBriefCount(state), 6);
+    final overlap = StrategyBriefState(
+      confirmedNewGoals: {0},
+      ignoredNewGoals: {0},
+    );
+    expect(processedBriefCount(overlap), 1);
+  });
+
+  testWidgets('忽略新目标后进度重算，并计入已忽略的目标更新与洞察', (tester) async {
+    final provider = _FakeBriefProvider(
+      _fullState().copyWith(
+        confirmedNewGoals: const {},
+        ignoredGoalUpdates: {0},
+        ignoredInsights: {0},
+      ),
+    );
+    await tester.pumpWidget(_page(provider));
+    await tester.pumpAndSettle();
+    expect(find.text('已处理 2 / 3'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, '忽略').first);
+    await tester.pump();
+    expect(find.text('已处理 3 / 3'), findsOneWidget);
+  });
 }
