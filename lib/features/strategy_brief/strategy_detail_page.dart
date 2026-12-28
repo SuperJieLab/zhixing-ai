@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/core/ui/theme.dart';
 
 class StrategyDetailPage extends StatelessWidget {
@@ -29,6 +30,15 @@ class StrategyDetailPage extends StatelessWidget {
                   const Text('暂无策略',
                       style: TextStyle(
                           fontSize: 15, color: AppTheme.textSecondary)),
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTokens.of(context).sage,
+                      minimumSize: const Size(0, 44),
+                    ),
+                    child: const Text('返回上一页'),
+                  ),
                 ],
               ),
             )

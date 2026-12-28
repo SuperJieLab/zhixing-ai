@@ -182,7 +182,12 @@ class _AppShellState extends State<AppShell> with RouteAware {
           ),
           KeyedSubtree(
             key: const ValueKey('shell-page-goals'),
-            child: GoalsPage(state: _provider.state, onOpenGoal: _openGoal),
+            child: GoalsPage(
+              state: _provider.state,
+              onOpenGoal: _openGoal,
+              onStartConversation: _startNewConversation,
+              onRetry: () => _provider.load(),
+            ),
           ),
           KeyedSubtree(
             key: const ValueKey('shell-page-review'),
@@ -190,6 +195,7 @@ class _AppShellState extends State<AppShell> with RouteAware {
               state: _provider.state,
               onStartConversation: _startNewConversation,
               onReturnToday: _returnToToday,
+              onRetry: () => _provider.load(),
             ),
           ),
           KeyedSubtree(

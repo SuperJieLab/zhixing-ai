@@ -68,4 +68,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('goal-status-menu')), findsNothing);
   });
+
+  testWidgets('无策略时显示说明与返回入口', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: GoalDetailPage(
+        goal: _goal(GoalStatus.active),
+        strategies: const [],
+        onStrategyToggle: (_) {},
+        onGoalStatusChange: (_) async {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('还没有可执行的策略'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, '返回上一页'), findsOneWidget);
+    expect(
+      tester
+          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, '返回上一页'))
+          .onPressed,
+      isNotNull,
+    );
+  });
 }

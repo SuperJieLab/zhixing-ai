@@ -142,6 +142,7 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
   @override
   Widget build(BuildContext context) {
     final catColor = goalCategoryColor(widget.goal.category);
+    final tokens = AppTokens.of(context);
     final completedCount = _strategies.where((s) => s.completed).length;
     final progress = _strategies.isEmpty
         ? 0.0
@@ -170,6 +171,27 @@ class _GoalDetailPageState extends State<GoalDetailPage> {
         padding: const EdgeInsets.all(16),
         children: [
           _buildHeader(catColor, completedCount, progress),
+          if (_strategies.isEmpty) ...[
+            const SizedBox(height: AppSpacing.xl),
+            Text(
+              '还没有可执行的策略',
+              style: AppTypography.sectionTitle.copyWith(color: tokens.ink),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              '回到今天和助手聊聊，或先看看其他目标。',
+              style: AppTypography.body.copyWith(color: tokens.muted),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).maybePop(),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: tokens.sage,
+                minimumSize: const Size(0, 44),
+              ),
+              child: const Text('返回上一页'),
+            ),
+          ],
           if (_strategies.isNotEmpty) ...[
             const SizedBox(height: 20),
             const Text('执行策略',

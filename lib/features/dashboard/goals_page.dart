@@ -6,10 +6,18 @@ import 'package:zhixing_ai/features/dashboard/widgets/today_goal_tile.dart';
 
 /// 「目标」一级入口：所有目标按状态分组，点进现有 GoalDetailPage。
 class GoalsPage extends StatelessWidget {
-  const GoalsPage({super.key, required this.state, required this.onOpenGoal});
+  const GoalsPage({
+    super.key,
+    required this.state,
+    required this.onOpenGoal,
+    this.onStartConversation,
+    this.onRetry,
+  });
 
   final DashboardState state;
   final ValueChanged<Goal> onOpenGoal;
+  final VoidCallback? onStartConversation;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -26,9 +34,33 @@ class GoalsPage extends StatelessWidget {
         backgroundColor: tokens.paper,
         appBar: AppBar(title: const Text('目标')),
         body: Center(
-          child: Text(
-            '暂时无法读取目标',
-            style: AppTypography.body.copyWith(color: tokens.muted),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xxxl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.error_outline, color: tokens.danger, size: 40),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  '暂时无法读取目标',
+                  style: AppTypography.sectionTitle.copyWith(color: tokens.ink),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  '请稍后重试。',
+                  style: AppTypography.body.copyWith(color: tokens.muted),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                OutlinedButton(
+                  onPressed: onRetry,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: tokens.sage,
+                    minimumSize: const Size(0, 44),
+                  ),
+                  child: const Text('重试'),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -75,9 +107,24 @@ class GoalsPage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(color: tokens.line),
                 ),
-                child: Text(
-                  '还没有目标',
-                  style: AppTypography.body.copyWith(color: tokens.muted),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '还没有目标',
+                      style: AppTypography.body.copyWith(color: tokens.muted),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    FilledButton(
+                      onPressed: onStartConversation,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: tokens.sage,
+                        foregroundColor: tokens.onDeepSage,
+                        minimumSize: const Size(0, 44),
+                      ),
+                      child: const Text('开始第一次对话'),
+                    ),
+                  ],
                 ),
               ),
             for (final group in groups)

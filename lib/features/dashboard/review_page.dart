@@ -13,10 +13,14 @@ class ReviewPage extends StatelessWidget {
     required this.state,
     required this.onStartConversation,
     this.onReturnToday,
+    this.onRetry,
   });
 
   final DashboardState state;
   final VoidCallback onStartConversation;
+
+  /// 由 AppShell 传入；加载失败时重试同一 DashboardProvider。
+  final VoidCallback? onRetry;
 
   /// AppShell 的「切回今天」回调；透传给 HistoryPage / Chat / Brief。
   final VoidCallback? onReturnToday;
@@ -24,6 +28,45 @@ class ReviewPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
+    if (state.error != null) {
+      return Scaffold(
+        backgroundColor: tokens.paper,
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.xxxl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.error_outline, color: tokens.danger, size: 40),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    '暂时无法读取回看',
+                    style:
+                        AppTypography.sectionTitle.copyWith(color: tokens.ink),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    '请稍后重试。',
+                    style: AppTypography.body.copyWith(color: tokens.muted),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  OutlinedButton(
+                    onPressed: onRetry,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: tokens.sage,
+                      minimumSize: const Size(0, 44),
+                    ),
+                    child: const Text('重试'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: tokens.paper,
       body: SafeArea(

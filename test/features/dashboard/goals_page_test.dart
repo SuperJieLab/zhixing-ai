@@ -55,12 +55,39 @@ void main() {
     expect(opened?.id, 1);
   });
 
-  testWidgets('无目标时显示空态', (tester) async {
+  testWidgets('无目标时显示空态与开始对话 CTA', (tester) async {
+    var started = 0;
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.lightTheme,
-      home: GoalsPage(state: DashboardState(), onOpenGoal: (_) {}),
+      home: GoalsPage(
+        state: DashboardState(),
+        onOpenGoal: (_) {},
+        onStartConversation: () => started++,
+      ),
     ));
     await tester.pumpAndSettle();
     expect(find.text('还没有目标'), findsOneWidget);
+    expect(find.text('开始第一次对话'), findsOneWidget);
+    await tester.tap(find.text('开始第一次对话'));
+    await tester.pump();
+    expect(started, 1);
+  });
+
+  testWidgets('目标加载失败时显示重试并调用 onRetry', (tester) async {
+    var retried = 0;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: GoalsPage(
+        state: DashboardState(error: 'boom'),
+        onOpenGoal: (_) {},
+        onRetry: () => retried++,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('暂时无法读取目标'), findsOneWidget);
+    expect(find.text('重试'), findsOneWidget);
+    await tester.tap(find.text('重试'));
+    await tester.pump();
+    expect(retried, 1);
   });
 }

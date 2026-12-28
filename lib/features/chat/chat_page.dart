@@ -3,12 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:zhixing_ai/core/data/models/conversation.dart';
+import 'package:zhixing_ai/core/data/repository/settings_repository.dart';
 import 'package:zhixing_ai/core/model_gateway.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/features/chat/utils/snackbar_throttle.dart';
 import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/features/chat/providers/chat_provider.dart';
 import 'package:zhixing_ai/features/chat/widgets/chat_bubble.dart';
 import 'package:zhixing_ai/features/chat/widgets/chat_input.dart';
+import 'package:zhixing_ai/features/model_manager/model_manage_page.dart';
+import 'package:zhixing_ai/features/settings/settings_page.dart';
 import 'package:zhixing_ai/features/strategy_brief/strategy_brief_page.dart';
 
 /// 自定义 [ChatProvider] 构造工厂（测试注入缝）。
@@ -314,46 +318,81 @@ class _ChatPageState extends State<ChatPage> {
           );
   }
 
+  String _readableReadinessError() {
+    final error = _gateway.readiness.value.error;
+    if (error == null) return '当前模式暂时不可用，请重试。';
+    final text = error.toString().replaceFirst('Bad state: ', '').trim();
+    return text.isEmpty ? '当前模式暂时不可用，请重试。' : text;
+  }
+
+  void _openRepairEntry() {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsRepository.instance.chatCloudMode
+            ? const SettingsPage()
+            : const ModelManagePage(),
+      ),
+    );
+  }
+
   Widget _buildModelErrorView(VoidCallback onRetry) {
+    final tokens = AppTokens.of(context);
+    final cloudMode = SettingsRepository.instance.chatCloudMode;
     return Scaffold(
+      backgroundColor: tokens.paper,
       appBar: AppBar(
-        backgroundColor: AppTheme.background,
+        backgroundColor: tokens.paper,
+        surfaceTintColor: Colors.transparent,
         title: Text(_displayTopic),
       ),
       body: Center(
         child: Padding(
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.all(AppSpacing.xxxl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 64, color: AppTheme.error),
+              Icon(Icons.error_outline, size: 64, color: tokens.danger),
               const SizedBox(height: 16),
-              const Text(
-                'AI 模型加载失败',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.textPrimary,
-                ),
+              Text(
+                '还不能开始对话',
+                style: AppTypography.sectionTitle.copyWith(color: tokens.ink),
               ),
               const SizedBox(height: 8),
-              const Text(
-                '请确保设备有足够存储空间并重试',
-                style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+              Text(
+                _readableReadinessError(),
+                style: AppTypography.body.copyWith(color: tokens.muted),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
-              ElevatedButton.icon(
+              FilledButton.icon(
+                onPressed: _openRepairEntry,
+                style: FilledButton.styleFrom(
+                  backgroundColor: tokens.sage,
+                  foregroundColor: tokens.onDeepSage,
+                  minimumSize: const Size(0, 44),
+                ),
+                icon: Icon(
+                  cloudMode ? Icons.settings_outlined : Icons.download_outlined,
+                ),
+                label: Text(cloudMode ? '去设置' : '去模型管理'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
                 onPressed: onRetry,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: tokens.sage,
+                  minimumSize: const Size(0, 44),
+                ),
                 icon: const Icon(Icons.refresh),
                 label: const Text('重试'),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text(
+                child: Text(
                   '返回',
-                  style: TextStyle(color: AppTheme.textSecondary),
+                  style: TextStyle(color: tokens.muted),
                 ),
               ),
             ],

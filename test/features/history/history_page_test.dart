@@ -98,4 +98,24 @@ void main() {
     final chat = tester.widget<ChatPage>(find.byType(ChatPage));
     expect(chat.onReturnToday, isNotNull);
   });
+
+  testWidgets('HistoryPage 空态 CTA 打开 ChatPage 并透传 onReturnToday', (tester) async {
+    final provider = HistoryProvider(
+      conversationService: _FakeConversationService(const []),
+    );
+    await provider.loadAll();
+    await tester.pumpWidget(Provider<ModelGateway>.value(
+      value: _gateway(),
+      child: MaterialApp(
+        home: HistoryPage(provider: provider, onReturnToday: () {}),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('还没有对话记录'), findsOneWidget);
+    await tester.tap(find.text('开始第一次对话'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final chat = tester.widget<ChatPage>(find.byType(ChatPage));
+    expect(chat.onReturnToday, isNotNull);
+  });
 }

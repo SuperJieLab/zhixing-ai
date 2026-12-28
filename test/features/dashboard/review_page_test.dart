@@ -46,6 +46,24 @@ void main() {
     expect(returned, 1);
   });
 
+  testWidgets('回看加载失败时显示错误与重试，不显示假空态', (tester) async {
+    var retried = 0;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: ReviewPage(
+        state: DashboardState(error: 'boom'),
+        onStartConversation: () {},
+        onRetry: () => retried++,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('还没有洞察'), findsNothing);
+    expect(find.text('重试'), findsOneWidget);
+    await tester.tap(find.text('重试'));
+    await tester.pump();
+    expect(retried, 1);
+  });
+
   testWidgets('无洞察时给出开始对话的主行动', (tester) async {
     var started = 0;
     await tester.pumpWidget(MaterialApp(

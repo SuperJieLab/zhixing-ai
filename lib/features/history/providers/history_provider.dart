@@ -36,7 +36,7 @@ class HistoryProvider extends ChangeNotifier {
       _conversations = await _conversationService.loadAll();
     } catch (e) {
       AppLogger.error('HistoryProvider', '加载失败', e);
-      _error = '无法加载对话记录，请检查存储空间后重试';
+      _error = '无法加载对话记录，请稍后重试';
       _conversations = [];
     } finally {
       _isLoading = false;

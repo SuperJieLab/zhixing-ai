@@ -142,6 +142,21 @@ class _HistoryPageState extends State<HistoryPage> {
             '开始第一次探索吧',
             style: TextStyle(color: AppTheme.textSecondary),
           ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => ChatPage(
+                    topic: '',
+                    onReturnToday: widget.onReturnToday,
+                  ),
+                ),
+              );
+            },
+            child: const Text('开始第一次对话'),
+          ),
         ],
       ),
     );

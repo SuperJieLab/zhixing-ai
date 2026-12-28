@@ -10,9 +10,12 @@ import 'package:zhixing_ai/core/data/models/conversation.dart';
 import 'package:zhixing_ai/core/data/models/dashboard_models.dart';
 import 'package:zhixing_ai/core/data/repository/dashboard_repository.dart';
 import 'package:zhixing_ai/core/data/repository/settings_repository.dart';
+import 'package:zhixing_ai/core/llm/engine/active_model_manager.dart';
 import 'package:zhixing_ai/core/model_gateway.dart';
 import 'package:zhixing_ai/features/chat/chat_page.dart';
 import 'package:zhixing_ai/features/chat/providers/chat_provider.dart';
+import 'package:zhixing_ai/features/model_manager/model_manage_page.dart';
+import 'package:zhixing_ai/features/settings/settings_page.dart';
 import 'package:zhixing_ai/features/strategy_brief/strategy_brief_page.dart';
 
 import '../../support/fake_llm.dart';
@@ -91,7 +94,7 @@ void main() {
 
     // 错误视图：图标 + 重试 + 返回
     expect(find.byIcon(Icons.error_outline), findsOneWidget);
-    expect(find.text('AI 模型加载失败'), findsOneWidget);
+    expect(find.text('还不能开始对话'), findsOneWidget);
     expect(find.text('重试'), findsOneWidget);
     expect(find.text('返回'), findsOneWidget);
 
@@ -100,6 +103,56 @@ void main() {
     await tester.tap(find.text('重试'));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
+  });
+
+  testWidgets('本地模式失败：显示真实原因并可去模型管理', (tester) async {
+    await SettingsRepository.instance.setChatCloudMode(false);
+    final llm = FakeLlm()
+      ..throwOnEnsureReady = StateError('本地模型文件损坏');
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        Provider<ModelGateway>.value(value: FakeGateway(llm: llm)),
+        ChangeNotifierProvider<ActiveModelManager>.value(
+          value: ActiveModelManager(),
+        ),
+      ],
+      child: const MaterialApp(home: ChatPage(topic: '职业发展')),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('还不能开始对话'), findsOneWidget);
+    expect(find.textContaining('本地模型文件损坏'), findsOneWidget);
+    expect(find.textContaining('存储空间'), findsNothing);
+    expect(find.text('去模型管理'), findsOneWidget);
+    expect(find.text('去设置'), findsNothing);
+
+    await tester.tap(find.text('去模型管理'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ModelManagePage), findsOneWidget);
+  });
+
+  testWidgets('云端模式配置缺失：显示真实原因并可去设置', (tester) async {
+    await SettingsRepository.instance.setChatCloudMode(true);
+    addTearDown(() async => SettingsRepository.instance.setChatCloudMode(false));
+    final llm = FakeLlm()
+      ..throwOnEnsureReady =
+          StateError('云端模式未配置完整（地址 / Key / 模型名），请先在设置中补全');
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        Provider<ModelGateway>.value(value: FakeGateway(llm: llm)),
+        ChangeNotifierProvider<ActiveModelManager>.value(
+          value: ActiveModelManager(),
+        ),
+      ],
+      child: const MaterialApp(home: ChatPage(topic: '职业发展')),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('云端模式未配置完整'), findsOneWidget);
+    expect(find.text('去设置'), findsOneWidget);
+    expect(find.text('去模型管理'), findsNothing);
+
+    await tester.tap(find.text('去设置'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsPage), findsOneWidget);
   });
 
   // ============================================================
