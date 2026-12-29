@@ -4,10 +4,44 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zhixing_ai/core/data/models/chat_models.dart';
 import 'package:zhixing_ai/core/constants.dart';
+import 'package:zhixing_ai/core/context/cloud_context_policy.dart';
 import 'package:zhixing_ai/core/context/context_assembly.dart';
+import 'package:zhixing_ai/core/context/context_budget.dart';
 import 'package:zhixing_ai/core/llm/generation/generation.dart';
 import 'package:zhixing_ai/core/llm/llm.dart';
 import 'package:zhixing_ai/core/model_gateway.dart';
+
+
+class _LenEstimator extends ContextEstimator {
+  @override
+  int estimateMessage(ChatMessage message) => message.content.length;
+
+  @override
+  int estimateText(String text) => text.length;
+}
+
+class _RecordingSummarizer implements ConversationSummarizer {
+  final List<List<ChatMessage>> evictedCalls = [];
+  final List<String> previousCalls = [];
+
+  @override
+  Future<String> summarize(
+      String previousSummary, List<ChatMessage> evicted) async {
+    previousCalls.add(previousSummary);
+    evictedCalls.add(evicted);
+    return '摘要(${evicted.length})';
+  }
+}
+
+class _RatioPolicy extends BaseContextPolicy {
+  _RatioPolicy({
+    required super.estimator,
+    required super.budget,
+    super.summarizer,
+    super.minKeep,
+    super.summaryInputBudget,
+  });
+}
 
 /// 可编程 fake 补全面（透传验证用）。
 class _FakeLlm implements Llm {
@@ -418,6 +452,50 @@ void main() {
       expect(line, contains('压缩 2 轮'));
       expect(line, contains('摘要失败'));
       expect(line, contains('临时收缩 1 条'));
+    });
+  });
+
+  group('模式切换：真实策略（S6 / 判据 9）', () {
+    test('本地压过→切云端：旧消息不再重摘要，新预算达标才继续压', () async {
+      final summarizer = _RecordingSummarizer();
+      final history = List.generate(
+          40, (i) => user('${i.toString().padLeft(2, '0')}:${'a' * 27}'));
+      final local = _RatioPolicy(
+        estimator: _LenEstimator(),
+        budget: 1000,
+        summarizer: summarizer,
+        minKeep: 1,
+        summaryInputBudget: 10000,
+      );
+      final cloud = CloudContextPolicy(
+        budget: 180,
+        summarizer: summarizer,
+        summaryInputBudget: 10000,
+      );
+      final gateway2 = ModelGateway(
+        llm: llm,
+        modeSource: modeSource,
+        policyFactory: (m) => m == ChatMode.local ? local : cloud,
+        deliveryFactory: () => delivery,
+      );
+      addTearDown(gateway2.dispose);
+
+      modeSource.value = ChatMode.local;
+      await gateway2.converse(history, systemPrompt: '').toList();
+      expect(summarizer.evictedCalls.length, 1);
+      final firstEvicted =
+          summarizer.evictedCalls.single.map((m) => m.content).toSet();
+
+      modeSource.value = ChatMode.cloud;
+      await gateway2.converse(history, systemPrompt: '').toList();
+      expect(summarizer.evictedCalls.length, 2);
+      expect(summarizer.evictedCalls.last.length, 1);
+      expect(firstEvicted.contains(summarizer.evictedCalls.last.single.content),
+          isFalse);
+      expect(summarizer.previousCalls.last, isNotEmpty);
+
+      await gateway2.converse(history, systemPrompt: '').toList();
+      expect(summarizer.evictedCalls.length, 2);
     });
   });
 }

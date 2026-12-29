@@ -26,9 +26,12 @@ class _CharEstimator extends ContextEstimator {
 
 /// 估算器异常：含 x 的文本额外加 560 —— 让「摘要后重算仍 ≥ 触发线」可构造。
 class _XPenaltyEstimator extends _CharEstimator {
+  _XPenaltyEstimator([this.penalty = 560]);
+  final int penalty;
+
   @override
   int estimateText(String text) =>
-      super.estimateText(text) + (text.contains('x') ? 560 : 0);
+      super.estimateText(text) + (text.contains('x') ? penalty : 0);
 }
 
 class _RecordingSummarizer implements ConversationSummarizer {
@@ -185,6 +188,69 @@ void main() {
       expect(ctx.summaryCard, isNotNull);
     });
 
+    test('含人设 + 摘要卡时：estimatedCost == 同 estimator 三元重算', () async {
+      final e = _CharEstimator();
+      final summarizer = _RecordingSummarizer();
+      final policy = _TestPolicy(
+        estimator: e,
+        budget: 1000,
+        summarizer: summarizer,
+        summaryInputBudget: 10000,
+      );
+      final history = List.generate(8, (i) => _msg('a' * 100));
+
+      final ctx = await policy.assemble(history,
+          state: state, systemPrompt: 's' * 50);
+
+      final recomputed = e.estimateText('s' * 50) +
+          e.estimateText(ctx.summaryCard!) +
+          e.estimateMessages(ctx.messages);
+      expect(ctx.estimatedCost, recomputed);
+      expect(ctx.estimatedCost, lessThanOrEqualTo(1000));
+    });
+
+    test('轮数用尽后仍 ≥ 触发线但 ≤ 预算：停在中间不算失败', () async {
+      final summarizer = _RecordingSummarizer()..impl = (_, _) => 'x' * 150;
+      final policy = _TestPolicy(
+        estimator: _XPenaltyEstimator(700),
+        budget: 1000,
+        summarizer: summarizer,
+        summaryInputBudget: 10000,
+        maxCompactionRounds: 1,
+      );
+      final history = List.generate(40, (i) => _msg('a' * 30));
+
+      final ctx = await policy.assemble(history, state: state);
+
+      expect(ctx.compactionRounds, 1);
+      expect(summarizer.calls.length, 1);
+      expect(ctx.estimatedCost, greaterThanOrEqualTo(ctx.triggerLine));
+      expect(ctx.estimatedCost, lessThanOrEqualTo(1000));
+      expect(ctx.summaryFailed, isFalse);
+      expect(ctx.temporaryOmitted, 0);
+    });
+
+    test('轮数用尽后仍 > 预算：临时收缩不提交（temporaryOmitted）', () async {
+      final summarizer = _RecordingSummarizer()..impl = (_, _) => 'x' * 150;
+      final policy = _TestPolicy(
+        estimator: _XPenaltyEstimator(900),
+        budget: 1000,
+        summarizer: summarizer,
+        summaryInputBudget: 10000,
+        maxCompactionRounds: 1,
+      );
+      final history = List.generate(40, (i) => _msg('a' * 30));
+
+      final ctx = await policy.assemble(history, state: state);
+
+      expect(ctx.compactionRounds, 1);
+      expect(state.k, 37); // 第一轮提交后不再前移
+      expect(ctx.messages.length, 2);
+      expect(ctx.temporaryOmitted, 1);
+      expect(ctx.evictedCount, 38);
+      expect(ctx.estimatedCost, greaterThan(1000));
+    });
+
     test('minKeep 两条自身超保留线：触发但停在两条，不挤掉、不调摘要器', () async {
       final summarizer = _RecordingSummarizer();
       final policy = _policy(budget: 1000, summarizer: summarizer, minKeep: 2);
@@ -253,7 +319,7 @@ void main() {
         estimator: e,
         budget: 1000,
         summarizer: summarizer,
-        summaryInputBudget: 400,
+        summaryInputBudget: 300,
       );
       final long = '字' * 2000;
       final history = [_msg(long), _msg('b' * 50), _msg('c' * 20), _msg('d' * 20)];
@@ -263,7 +329,7 @@ void main() {
       expect(summarizer.calls.length, greaterThan(1));
       for (final call in summarizer.calls) {
         expect(requestCost(e, call.previous, call.evicted),
-            lessThanOrEqualTo(400));
+            lessThanOrEqualTo(300));
       }
       final chunks = summarizer.calls.expand((c) => c.evicted).toList();
       expect(chunks.map((m) => m.content).join(), long);
@@ -336,6 +402,10 @@ void main() {
       expect(ctx.evictedCount, 2);
       expect(state.k, 2);
       expect(ctx.temporaryOmitted, 0);
+      final est = _CharEstimator();
+      expect(
+          ctx.estimatedCost,
+          est.estimateText('s' * 100) + est.estimateMessages(ctx.messages));
     });
 
     test('超预算 + 摘要抛错：临时收缩到预算内，k/summary 不变，下一轮仍尝试', () async {
@@ -411,6 +481,39 @@ void main() {
   });
 
   group('双端一致', () {
+    test('原生度量：本地 token / 云端字符，各自按预算触发且压后保留一致', () async {
+      // 12 条各 40 个汉字：本地每条 40×1.5+16=76 token，合计 912；云端每条 40+16=56 字符，合计 672。
+      final history = List.generate(12, (i) => _msg('一' * 40, role: MessageRole.user));
+      final localSummarizer = _RecordingSummarizer();
+      final cloudSummarizer = _RecordingSummarizer();
+      final local = LocalContextPolicy(
+        estimator: LlamaTemplateEstimator(),
+        budget: 1000, // 触发线 800 ≤ 912
+        summarizer: localSummarizer,
+        summaryInputBudget: 10000,
+      );
+      final cloud = CloudContextPolicy(
+        budget: 800, // 触发线 640 ≤ 672
+        summarizer: cloudSummarizer,
+        summaryInputBudget: 10000,
+      );
+      final ls = ContextState();
+      final cs = ContextState();
+
+      final l = await local.assemble(history, state: ls);
+      final c = await cloud.assemble(history, state: cs);
+
+      expect(localSummarizer.calls.length, 1);
+      expect(cloudSummarizer.calls.length, 1);
+      expect(ls.k, cs.k); // 都压掉 10 条
+      expect(ls.k, 10);
+      expect(l.messages.length, c.messages.length);
+      expect(l.compactionRounds, c.compactionRounds);
+      expect(l.evictedCount, c.evictedCount);
+      expect(l.triggerLine, 800); // 本地 token 线
+      expect(c.triggerLine, 640); // 云端字符线
+    });
+
     test('同一组消息在本地/云端策略下结果一致（同为字符度量、同预算）', () async {
       final history = List.generate(8, (i) => _msg('a' * 100));
       final cloudSummarizer = _RecordingSummarizer();
