@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
 
 /// 当前模式不可用时的引导卡；模式判定由 `engine/today_setup.dart` 负责。

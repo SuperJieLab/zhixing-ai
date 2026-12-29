@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zhixing_ai/app_shell.dart';
 import 'package:zhixing_ai/core/ui/route_observer.dart';
 import 'package:zhixing_ai/core/ui/theme.dart';

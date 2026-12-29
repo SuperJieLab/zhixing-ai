@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
@@ -68,11 +68,15 @@ void main() {
       final loader = FontLoader('NotoSerifSC')
         ..addFont(Future.value(data));
       await loader.load();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
       await tester.pumpWidget(const MaterialApp(
         home: Scaffold(
           body: Text('今天', style: AppTypography.pageTitle),
         ),
       ));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
 

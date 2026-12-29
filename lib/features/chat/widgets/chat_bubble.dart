@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zhixing_ai/core/data/models/chat_models.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/features/chat/widgets/markdown_message_view.dart';

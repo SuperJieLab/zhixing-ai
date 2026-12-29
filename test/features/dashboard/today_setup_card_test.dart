@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zhixing_ai/core/model_gateway.dart';
 import 'package:zhixing_ai/core/ui/theme.dart';

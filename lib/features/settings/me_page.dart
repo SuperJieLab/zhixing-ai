@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/features/model_manager/model_manage_page.dart';
 import 'package:zhixing_ai/features/settings/settings_page.dart';

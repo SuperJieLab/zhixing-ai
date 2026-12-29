@@ -13,6 +13,9 @@ analyzer:
   # 排除构建产物（SourcePackages 里第三方仓库的示例代码会被分析出上万误报）
   exclude:
     - build/**
+    - android/**
+    - ios/**
+    - macos/**
 
 linter:
   # The lint rules applied to this project can be customized in the

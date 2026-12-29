@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
 
 /// 对话页底部输入栏

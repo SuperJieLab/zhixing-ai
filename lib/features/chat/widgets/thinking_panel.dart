@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:zhixing_ai/core/ui/app_tokens.dart';
 
 /// 思考段展示区块（AI 气泡内、正文之上）。
