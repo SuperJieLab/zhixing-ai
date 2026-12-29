@@ -68,7 +68,7 @@ class _ThinkingPanelState extends State<ThinkingPanel> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                 child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                  mainAxisSize: MainAxisSize.max,
                   children: [
                     Icon(
                       _expanded ? Icons.expand_more : Icons.chevron_right,

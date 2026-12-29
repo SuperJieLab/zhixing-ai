@@ -82,4 +82,14 @@ void main() {
     );
     handle.dispose();
   });
+
+  testWidgets('展开行整行可点，不只是文字命中', (tester) async {
+    await tester.pumpWidget(_host(const ThinkingPanel(text: '推理内容')));
+    final rect = tester.getRect(_thinkingButton());
+    expect(rect.width, greaterThan(300));
+    expect(rect.height, greaterThanOrEqualTo(48));
+    await tester.tapAt(Offset(rect.right - 8, rect.center.dy));
+    await tester.pump();
+    expect(find.text('推理内容'), findsOneWidget);
+  });
 }

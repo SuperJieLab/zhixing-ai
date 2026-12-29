@@ -192,8 +192,6 @@ class _TopBannerState extends State<_TopBanner>
                               children: [
                                 Text(
                                   widget.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                   style: AppTypography.body.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: tokens.ink,
@@ -207,8 +205,6 @@ class _TopBannerState extends State<_TopBanner>
                                     ),
                                     child: Text(
                                       widget.body,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
                                       style: AppTypography.meta.copyWith(
                                         color: tokens.muted,
                                       ),

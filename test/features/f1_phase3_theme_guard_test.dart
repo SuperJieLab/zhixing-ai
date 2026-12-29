@@ -19,6 +19,7 @@ void main() {
       'numeric fontSize': RegExp(r'fontSize:\s*[0-9]'),
       'private Colors.*': RegExp(r'Colors\.(?!transparent\b)[A-Za-z]'),
       'Color(0x..)': RegExp(r'Color\(0x'),
+      'Color.from*': RegExp(r'Color\.from[A-Za-z]*'),
       'numeric EdgeInsets': RegExp(r'EdgeInsets\.[A-Za-z]+\([^)]*[0-9]'),
       'EdgeInsetsDirectional': RegExp(r'EdgeInsetsDirectional'),
       'numeric SizedBox': RegExp(r'SizedBox\((?:height|width):\s*[0-9]'),

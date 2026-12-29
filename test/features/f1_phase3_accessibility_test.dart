@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -429,6 +429,25 @@ void main() {
           await _noLayoutError(tester);
           expect(find.text(local ? '去模型管理' : '去设置'), findsOneWidget);
         }
+      });
+
+      testWidgets('Today：错误重试 200%', (tester) async {
+        _setSize(tester, size);
+        await tester.pumpWidget(_themed(TodayPage(
+          state: DashboardState(error: 'boom'),
+          focusGoal: null,
+          focusStrategy: null,
+          todayTasks: const [],
+          todayCompletedTasks: const [],
+          onToggleStrategy: (_) {},
+          onOpenGoal: (_) {},
+          onStartConversation: () {},
+          onOpenGoals: () {},
+          onRetry: () {},
+        )));
+        await _noLayoutError(tester);
+        expect(find.text('暂时无法读取目标'), findsOneWidget);
+        expect(find.text('重试'), findsOneWidget);
       });
 
       testWidgets('GoalDetail：长标题+策略+打开状态菜单', (tester) async {
@@ -896,17 +915,19 @@ void main() {
           host = context;
           return const Scaffold(body: SizedBox.shrink());
         })));
-        InAppBanner.show(
-          Overlay.of(host),
-          title: '新提醒',
-          body: '该回来看看你的目标了。',
-        );
+        const title = '新提醒：本周目标还在等你迈出第一步';
+        const body = '你上周写下的职业转型计划还停在第一步，今天可以先用十分钟和朋友聊一聊，再决定下一步。';
+        InAppBanner.show(Overlay.of(host), title: title, body: body);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         await _noLayoutError(tester);
+        final titleParagraph = tester.renderObject<RenderParagraph>(find.text(title));
+        expect(titleParagraph.didExceedMaxLines, isFalse);
+        final bodyParagraph = tester.renderObject<RenderParagraph>(find.text(body));
+        expect(bodyParagraph.didExceedMaxLines, isFalse);
         await tester.tap(find.byTooltip('关闭横幅'));
         await tester.pumpAndSettle();
-        expect(find.text('新提醒'), findsNothing);
+        expect(find.text(title), findsNothing);
       });
 
       testWidgets('ModelManage：模型列表', (tester) async {

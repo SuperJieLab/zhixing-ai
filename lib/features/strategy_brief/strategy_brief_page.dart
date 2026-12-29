@@ -92,7 +92,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
               CircularProgressIndicator(),
               SizedBox(height: AppSpacing.lg),
               Text('助手正在分析本次对话...',
-                  style: TextStyle(color: AppTokens.light.muted)),
+                  style: AppTypography.body.copyWith(color: AppTokens.light.muted)),
             ],
           ),
         );
@@ -108,11 +108,11 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                     size: 48, color: AppTokens.light.muted),
                 SizedBox(height: AppSpacing.lg),
                 Text('本次对话未发现新的建议',
-                    style: TextStyle(fontSize: AppTypography.sectionTitle.fontSize, color: AppTokens.light.ink)),
+                    style: AppTypography.sectionTitle.copyWith( color: AppTokens.light.ink)),
                 SizedBox(height: AppSpacing.sm),
                 Text(
                   '这次聊的内容比较轻松，助手没有提取到新的目标或策略。',
-                  style: TextStyle(color: AppTokens.light.muted),
+                  style: AppTypography.body.copyWith(color: AppTokens.light.muted),
                   textAlign: TextAlign.center,
                 ),
                 SizedBox(height: AppSpacing.xl),
@@ -141,7 +141,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                   size: 48, color: AppTokens.light.muted),
               SizedBox(height: AppSpacing.lg),
               Text(state.errorMessage ?? '分析失败',
-                  style: TextStyle(color: AppTokens.light.muted)),
+                  style: AppTypography.body.copyWith(color: AppTokens.light.muted)),
               SizedBox(height: AppSpacing.xl),
               FilledButton.icon(
                 onPressed: () => _provider.extract(),
@@ -184,8 +184,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('助手从本次对话中发现了 $totalItems 条建议',
-                  style: TextStyle(
-                      fontSize: AppTypography.body.fontSize,
+                  style: AppTypography.body.copyWith(
                       color: AppTokens.light.muted,
                       fontWeight: FontWeight.w500)),
               SizedBox(height: AppSpacing.xs),
@@ -220,8 +219,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                         children: [
                           Expanded(
                             child: Text(goal.title,
-                                style: TextStyle(
-                                    fontSize: AppTypography.bodyLarge.fontSize,
+                                style: AppTypography.bodyLarge.copyWith(
                                     fontWeight: FontWeight.w600)),
                           ),
                         ],
@@ -229,8 +227,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                       if (goal.notes != null && goal.notes!.isNotEmpty) ...[
                         SizedBox(height: AppSpacing.xs),
                         Text(goal.notes!,
-                            style: TextStyle(
-                                fontSize: AppTypography.body.fontSize,
+                            style: AppTypography.body.copyWith(
                                 color: AppTokens.light.muted)),
                       ],
                       if (strategiesForGoal.isNotEmpty) ...[
@@ -246,8 +243,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                                   SizedBox(width: AppSpacing.sm),
                                   Expanded(
                                     child: Text(s.description,
-                                        style: TextStyle(
-                                            fontSize: AppTypography.body.fontSize)),
+                                        style: AppTypography.body),
                                   ),
                                 ],
                               ),
@@ -266,8 +262,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                                 borderRadius: BorderRadius.circular(AppRadius.sm),
                               ),
                               child: Text('已添加',
-                                  style: TextStyle(
-                                      fontSize: AppTypography.meta.fontSize,
+                                  style: AppTypography.meta.copyWith(
                                       fontWeight: FontWeight.w500,
                                       color: AppTokens.light.sage)),
                             ),
@@ -285,8 +280,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                                 borderRadius: BorderRadius.circular(AppRadius.sm),
                               ),
                               child: Text('已忽略',
-                                  style: TextStyle(
-                                      fontSize: AppTypography.meta.fontSize,
+                                  style: AppTypography.meta.copyWith(
                                       fontWeight: FontWeight.w500,
                                       color: AppTokens.light.muted)),
                             ),
@@ -300,8 +294,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                               onPressed: () =>
                                   _provider.ignoreNewGoal(entry.key),
                               child: Text('忽略',
-                                  style: TextStyle(
-                                      color: AppTokens.light.muted)),
+                                  style: AppTypography.body.copyWith(color: AppTokens.light.muted)),
                             ),
                             SizedBox(width: AppSpacing.sm),
                             FilledButton(
@@ -364,8 +357,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                           children: [
                             Expanded(
                               child: Text(update.goalTitle,
-                                  style: TextStyle(
-                                      fontSize: AppTypography.bodyLarge.fontSize,
+                                  style: AppTypography.bodyLarge.copyWith(
                                       fontWeight: FontWeight.w600)),
                             ),
                             if (relatedGoal != null)
@@ -386,15 +378,13 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                             ),
                             child: Text(
                                 '建议 → ${update.newStatus!.name}',
-                                style: TextStyle(
-                                    fontSize: AppTypography.meta.fontSize,
+                                style: AppTypography.meta.copyWith(
                                     color: AppTokens.light.clayInk)),
                           ),
                         if (update.reason.isNotEmpty) ...[
                           SizedBox(height: AppSpacing.sm),
                           Text(update.reason,
-                              style: TextStyle(
-                                  fontSize: AppTypography.body.fontSize,
+                              style: AppTypography.body.copyWith(
                                   color: AppTokens.light.muted)),
                         ],
                         SizedBox(height: AppSpacing.md),
@@ -410,8 +400,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                                   borderRadius: BorderRadius.circular(AppRadius.sm),
                                 ),
                                 child: Text('已应用',
-                                    style: TextStyle(
-                                        fontSize: AppTypography.meta.fontSize,
+                                    style: AppTypography.meta.copyWith(
                                         fontWeight: FontWeight.w500,
                                         color: AppTokens.light.sage)),
                               ),
@@ -429,8 +418,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                                   borderRadius: BorderRadius.circular(AppRadius.sm),
                                 ),
                                 child: Text('已忽略',
-                                    style: TextStyle(
-                                        fontSize: AppTypography.meta.fontSize,
+                                    style: AppTypography.meta.copyWith(
                                         fontWeight: FontWeight.w500,
                                         color: AppTokens.light.muted)),
                               ),
@@ -444,8 +432,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                                 onPressed: () =>
                                     _provider.ignoreGoalUpdate(entry.key),
                                 child: Text('忽略',
-                                    style: TextStyle(
-                                        color: AppTokens.light.muted)),
+                                    style: AppTypography.body.copyWith(color: AppTokens.light.muted)),
                               ),
                               SizedBox(width: AppSpacing.sm),
                               FilledButton(
@@ -506,13 +493,11 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(pattern.label,
-                                  style: TextStyle(
-                                      fontSize: AppTypography.body.fontSize,
+                                  style: AppTypography.body.copyWith(
                                       fontWeight: FontWeight.w600)),
                               SizedBox(height: AppSpacing.xs),
                               Text(pattern.description,
-                                  style: TextStyle(
-                                      fontSize: AppTypography.body.fontSize,
+                                  style: AppTypography.body.copyWith(
                                       color: AppTokens.light.muted)),
                             ],
                           ),
@@ -532,8 +517,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                               borderRadius: BorderRadius.circular(AppRadius.sm),
                             ),
                             child: Text('已添加',
-                                style: TextStyle(
-                                    fontSize: AppTypography.meta.fontSize,
+                                style: AppTypography.meta.copyWith(
                                     fontWeight: FontWeight.w500,
                                     color: AppTokens.light.sage)),
                           ),
@@ -551,8 +535,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                               borderRadius: BorderRadius.circular(AppRadius.sm),
                             ),
                             child: Text('已忽略',
-                                style: TextStyle(
-                                    fontSize: AppTypography.meta.fontSize,
+                                style: AppTypography.meta.copyWith(
                                     fontWeight: FontWeight.w500,
                                     color: AppTokens.light.muted)),
                           ),
@@ -566,8 +549,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
                             onPressed: () =>
                                 _provider.ignoreInsight(entry.key),
                             child: Text('忽略',
-                                style: TextStyle(
-                                    color: AppTokens.light.muted)),
+                                style: AppTypography.body.copyWith(color: AppTokens.light.muted)),
                           ),
                           SizedBox(width: AppSpacing.sm),
                           FilledButton(
@@ -622,8 +604,7 @@ class _StrategyBriefPageState extends State<StrategyBriefPage> {
               borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Text('$count',
-                style: TextStyle(
-                    fontSize: AppTypography.meta.fontSize,
+                style: AppTypography.meta.copyWith(
                     fontWeight: FontWeight.w600,
                     color: color)),
           ),
