@@ -6,6 +6,9 @@ import 'package:zhixing_ai/core/context/context_assembly.dart';
 import 'package:zhixing_ai/core/context/cloud_context_policy.dart';
 import 'package:zhixing_ai/core/context/context_budget.dart';
 import 'package:zhixing_ai/core/context/local_context_policy.dart';
+import 'package:zhixing_ai/core/llm/engine/llama_template_estimator.dart';
+import 'package:zhixing_ai/core/llm/single_shot/input_guard.dart';
+import 'package:zhixing_ai/core/model_gateway.dart' show ChatMode;
 import 'package:zhixing_ai/core/context/summary_prompt.dart';
 
 /// F2 阈值触发与压缩事务的判据（预算单位 = 字符，可控可预测）。
@@ -266,6 +269,36 @@ void main() {
       expect(chunks.map((m) => m.content).join(), long);
       expect(state.k, 1);
       expect(ctx.estimatedCost, lessThanOrEqualTo(300));
+    });
+
+    test('真实本地 estimator：分批后每批摘要提示词过 input_guard', () async {
+      final summarizer = _RecordingSummarizer();
+      final estimator = LlamaTemplateEstimator();
+      final policy = LocalContextPolicy(
+        estimator: estimator,
+        budget: 5760,
+        summarizer: summarizer,
+      );
+      final history = List.generate(
+          40, (i) => _msg('第$i条：${'这是一段比较长的对话内容。' * 40}'));
+
+      final ctx = await policy.assemble(history, state: state);
+
+      expect(summarizer.calls.length, greaterThan(1));
+      for (final call in summarizer.calls) {
+        final prompt = buildSummaryPrompt(
+          previousSummary: call.previous,
+          dropped: call.evicted
+              .map((m) => (role: m.role.name, content: m.content))
+              .toList(),
+        );
+        expect(
+          () => ensureInputWithinBudget(
+              mode: ChatMode.local, system: prompt, user: '请输出摘要。'),
+          returnsNormally,
+        );
+      }
+      expect(ctx.estimatedCost, lessThanOrEqualTo(5760));
     });
 
     test('空串 / 全空白摘要：等同失败，不提交', () async {
