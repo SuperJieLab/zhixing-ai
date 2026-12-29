@@ -39,6 +39,8 @@ class ChatBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
+    // 仅空白思考块（如 `\n`）没有可展示内容：不作为面板存在，字数也只计有效内容。
+    final thinking = message.thinking.trim();
     return Padding(
       // 气泡之间的间距：左右 16px，上下 6px
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
@@ -123,9 +125,9 @@ class ChatBubble extends StatelessWidget {
                       children: [
                         // 思考段在正文之上分区展示：模型没吐正文时，这里是
                         // 「它到底做了什么」的唯一线索。
-                        if (message.thinking.isNotEmpty)
+                        if (thinking.isNotEmpty)
                           ThinkingPanel(
-                            text: message.thinking,
+                            text: thinking,
                             isStreaming: isStreaming,
                           ),
                         MarkdownMessageView(

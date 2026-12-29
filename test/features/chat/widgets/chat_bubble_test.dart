@@ -76,6 +76,45 @@ void main() {
     expect(find.textContaining('正文答案', findRichText: true), findsOneWidget);
   });
 
+  testWidgets('仅换行的思考段 → 不渲染思考区块', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ChatBubble(
+            message: ChatMessage(
+              role: MessageRole.ai,
+              content: '正文答案',
+              round: 1,
+              thinking: '\n',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.textContaining('思考过程'), findsNothing);
+    expect(find.textContaining('正文答案', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('思考段首尾空白被裁掉，字数按有效内容计', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ChatBubble(
+            message: ChatMessage(
+              role: MessageRole.ai,
+              content: '正文答案',
+              round: 1,
+              thinking: '\n  模型自述推理  \n',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('思考过程 · 6 字'), findsOneWidget);
+  });
+
   testWidgets('390 宽视口下 AI 正文用主要阅读宽度、用户气泡仍受限', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
