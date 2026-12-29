@@ -251,6 +251,26 @@ void main() {
       expect(ctx.estimatedCost, greaterThan(1000));
     });
 
+    test('minKeep 保底且仍超预算：不挤条，只按既有入口截断当前问题', () async {
+      final e = _CharEstimator();
+      final policy = _TestPolicy(
+        estimator: e,
+        budget: 1000,
+        summarizer: _RecordingSummarizer(),
+        summaryInputBudget: 10000,
+      );
+      final history = [_msg('a' * 450), _msg('b' * 600)]; // 总账 1050 > 预算 1000
+
+      final ctx = await policy.assemble(history, state: state);
+
+      expect(ctx.costBefore, 1050);
+      expect(ctx.messages.length, 2); // 保底条不丢
+      expect(ctx.temporaryOmitted, 0);
+      expect(ctx.messages.last.content, startsWith(kInputTruncatedPrefix));
+      expect(ctx.estimatedCost, e.estimateMessages(ctx.messages));
+      expect(ctx.estimatedCost, greaterThan(1000));
+    });
+
     test('minKeep 两条自身超保留线：触发但停在两条，不挤掉、不调摘要器', () async {
       final summarizer = _RecordingSummarizer();
       final policy = _policy(budget: 1000, summarizer: summarizer, minKeep: 2);
@@ -470,6 +490,70 @@ void main() {
       expect(state.summary, isEmpty);
       expect(ctx.messages.length, 8);
       expect(ctx.summaryFailed, isFalse);
+    });
+
+    test('多批摘要等待首批时 reset：不再调用余下摘要器', () async {
+      final completers = <Completer<String>>[];
+      final summarizer = _RecordingSummarizer()
+        ..asyncImpl = (_, _) {
+          final c = Completer<String>();
+          completers.add(c);
+          return c.future;
+        };
+      final policy = _policy(
+          budget: 2000, summaryInputBudget: 400, summarizer: summarizer);
+      final history = List.generate(
+          40, (i) => _msg('${i.toString().padLeft(2, '0')}:${'x' * 57}'));
+
+      final pending = policy.assemble(history, state: state);
+      await Future<void>.delayed(Duration.zero);
+      expect(summarizer.calls.length, 1);
+
+      state.reset();
+      completers[0].complete('部分摘要');
+      final ctx = await pending;
+
+      expect(summarizer.calls.length, 1);
+      expect(state.k, 0);
+      expect(state.summary, isEmpty);
+      expect(ctx.evictedCount, ctx.temporaryOmitted);
+    });
+
+    test('已压过一轮后再在 await 期间 reset：evictedCount 与 temporaryOmitted 同口径', () async {
+      final summarizer = _RecordingSummarizer();
+      final policy = _policy(budget: 1000, summarizer: summarizer);
+      await policy.assemble(List.generate(8, (i) => _msg('a' * 100)),
+          state: state);
+      expect(state.k, 6);
+
+      final completer = Completer<String>();
+      summarizer.asyncImpl = (_, _) => completer.future;
+      final pending = policy.assemble(List.generate(20, (i) => _msg('a' * 100)),
+          state: state);
+      await Future<void>.delayed(Duration.zero);
+      state.reset();
+      completer.complete('新摘要');
+      final ctx = await pending;
+
+      expect(state.k, 0);
+      expect(ctx.temporaryOmitted, greaterThan(0));
+      expect(ctx.evictedCount, ctx.temporaryOmitted);
+    });
+
+    test('旧摘要非空时摘要失败：k 与旧摘要都不变', () async {
+      final summarizer = _RecordingSummarizer()..throwError = Exception('boom');
+      final policy = _policy(budget: 1000, summarizer: summarizer);
+      state.summary = '旧摘要';
+      state.k = 2;
+      state.lastEligibleLength = 0;
+      final history = List.generate(10, (i) => _msg('a' * 100));
+
+      final ctx = await policy.assemble(history, state: state);
+
+      expect(ctx.summaryFailed, isTrue);
+      expect(state.k, 2);
+      expect(state.summary, '旧摘要');
+      expect(ctx.summaryCard, contains('旧摘要'));
     });
 
     test('换预算（模式切换的等价）：不重复摘要已覆盖消息；新预算达标才再压', () async {

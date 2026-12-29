@@ -347,8 +347,8 @@ abstract class BaseContextPolicy implements ContextPolicy {
       );
       if (target.evicted.isEmpty) break;
 
-      final newSummary =
-          await _summarizeInBatches(state.summary, target.evicted);
+      final newSummary = await _summarizeInBatches(
+          state.summary, target.evicted, state, revisionAtStart);
 
       // await 期间状态被 reset（会话切换 / 历史变短）：丢弃旧结果，不写 state。
       if (state.revision != revisionAtStart) break;
@@ -383,7 +383,10 @@ abstract class BaseContextPolicy implements ContextPolicy {
     }
 
     final temporaryOmitted = window.length - messages.length;
-    final evicted = initialWindowCount - messages.length;
+    // 提交进摘要的条数 = k 的净增量；临时收缩的条数单记。
+    // （reset 后 state.k 归零时，旧公式 initialWindowCount - messages.length 会失真。）
+    final committed = state.k > initialK ? state.k - initialK : 0;
+    final evicted = committed + temporaryOmitted;
 
     return AssembledContext(
       messages: List.unmodifiable(messages),
@@ -490,8 +493,8 @@ abstract class BaseContextPolicy implements ContextPolicy {
   /// 按摘要通道预算分批滚动摘要。全部成功才返回最终摘要；任一批失败/空 → null。
   ///
   /// 单条消息自身超预算时把它的 content 按预算切片（同 role），不丢内容。
-  Future<String?> _summarizeInBatches(
-      String previousSummary, List<ChatMessage> evicted) async {
+  Future<String?> _summarizeInBatches(String previousSummary,
+      List<ChatMessage> evicted, ContextState state, int revisionAtStart) async {
     final summarizer = _summarizer;
     if (summarizer == null || evicted.isEmpty) return previousSummary;
 
@@ -540,6 +543,8 @@ abstract class BaseContextPolicy implements ContextPolicy {
         // 任何一批失败：整体作废（working summary 丢弃，不写 state）。
         return null;
       }
+      // 每一批 await 之后都比：reset 发生就不再调余下的批次。
+      if (state.revision != revisionAtStart) return null;
       if (out.trim().isEmpty) return null;
       working = _capSummary(out);
     }
