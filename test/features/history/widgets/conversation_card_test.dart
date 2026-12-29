@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zhixing_ai/core/data/models/conversation.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/features/history/widgets/conversation_card.dart';
 
@@ -38,6 +39,11 @@ void main() {
       onDelete: () => deleted++,
     ));
     await tester.pumpAndSettle();
+
+    final topic = tester.widget<Text>(find.text('关于职业转型的对话'));
+    expect(topic.style?.color, AppTokens.light.ink);
+    final meta = tester.widget<Text>(find.textContaining('轮对话'));
+    expect(meta.style?.color, AppTokens.light.muted);
 
     final favoriteButton = find.byTooltip('收藏');
     expect(favoriteButton, findsOneWidget);

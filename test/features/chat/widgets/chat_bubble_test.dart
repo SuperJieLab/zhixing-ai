@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zhixing_ai/core/data/models/chat_models.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/features/chat/widgets/chat_bubble.dart';
+import 'package:zhixing_ai/features/chat/widgets/markdown_message_view.dart';
 
 /// ChatBubble 组件的 Widget 测试
 ///
@@ -28,6 +30,11 @@ void main() {
     );
     expect(find.textContaining('你好，你想聊什么？', findRichText: true),
         findsOneWidget);
+    final aiMarkdown = tester.widget<MarkdownMessageView>(
+      find.byType(MarkdownMessageView),
+    );
+    expect(aiMarkdown.baseStyle?.color, AppTokens.light.ink);
+    expect(aiMarkdown.baseStyle?.color?.a, 1.0);
 
     await tester.pumpWidget(
       const MaterialApp(
@@ -43,6 +50,9 @@ void main() {
       ),
     );
     expect(find.text('我想聊聊职业发展'), findsOneWidget);
+    final userText = tester.widget<Text>(find.text('我想聊聊职业发展'));
+    expect(userText.style?.color, AppTokens.light.onDeepSage);
+    expect(userText.style?.color?.a, 1.0);
   });
 
   testWidgets('AI 气泡有思考段 → 正文上方渲染思考区块（默认收起）', (tester) async {

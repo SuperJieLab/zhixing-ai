@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +30,7 @@ import 'package:zhixing_ai/features/dashboard/widgets/today_setup_card.dart';
 import 'package:zhixing_ai/features/history/history_page.dart';
 import 'package:zhixing_ai/features/history/widgets/conversation_card.dart';
 import 'package:zhixing_ai/features/history/providers/history_provider.dart';
+import 'package:zhixing_ai/features/model_manager/engine/model_download_service.dart';
 import 'package:zhixing_ai/features/model_manager/model_manage_page.dart';
 import 'package:zhixing_ai/features/settings/me_page.dart';
 import 'package:zhixing_ai/features/settings/settings_page.dart';
@@ -75,6 +78,18 @@ Widget _themed(Widget home) => MaterialApp(
       home: home,
     );
 
+Widget _themedReduced(Widget home) => MaterialApp(
+      theme: AppTheme.lightTheme,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: const TextScaler.linear(2.0),
+          disableAnimations: true,
+        ),
+        child: child!,
+      ),
+      home: home,
+    );
+
 void _setSize(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -84,6 +99,10 @@ void _setSize(WidgetTester tester, Size size) {
 
 Future<void> _noLayoutError(WidgetTester tester) async {
   await tester.pumpAndSettle();
+  _auditNow(tester);
+}
+
+void _auditNow(WidgetTester tester) {
   expect(tester.takeException(), isNull, reason: '不应有未捕获异常或 RenderFlex overflow');
   final handle = tester.ensureSemantics();
   try {
@@ -109,7 +128,9 @@ void _auditTapTargets(WidgetTester tester) {
   bool tappable(Widget widget) {
     if (widget is ButtonStyleButton) return widget.onPressed != null;
     if (widget is IconButton) return widget.onPressed != null;
-    if (widget is InkWell) {
+    // InkWell 是 InkResponse 的子类；NavigationBar 的 _IndicatorInkWell
+    // 直接继承 InkResponse，必须按基类匹配才能把底部导航纳入审计。
+    if (widget is InkResponse) {
       return widget.onTap != null ||
           widget.onDoubleTap != null ||
           widget.onLongPress != null;
@@ -189,6 +210,24 @@ class _EmptyConversationService extends ConversationService {
   Future<List<Conversation>> loadAll() async => const [];
 }
 
+class _OneConversationService extends ConversationService {
+  @override
+  Future<List<Conversation>> loadAll() async => [
+        Conversation(
+          id: 1,
+          topic: '关于职业转型的对话',
+          createdAt: DateTime(2026, 1, 1),
+          updatedAt: DateTime(2026, 1, 1),
+        ),
+      ];
+}
+
+class _NoopConversationService extends ConversationService {
+  @override
+  Future<void> saveMessages(
+      int conversationId, List<ChatMessage> messages) async {}
+}
+
 class _EmptyDashboardRepo extends DashboardRepository {
   @override
   Future<List<Goal>> getAllGoals() async => const [];
@@ -204,6 +243,57 @@ class _NoopSyncService extends SyncService {
     required List<Goal> goals,
     required List<Strategy> strategies,
   }) async {}
+}
+
+class _Phase3FakeModelManager extends ActiveModelManager {
+  String? _active;
+  final Set<String> _downloaded = {};
+
+  @override
+  String? get activeModelId => _active;
+
+  @override
+  bool isDownloaded(String modelId) => _downloaded.contains(modelId);
+
+  @override
+  Future<String> savePath(AvailableModel model) async =>
+      '/tmp/${model.fileName}';
+
+  @override
+  void setModelReady(String modelId, String savePath) {
+    _downloaded.add(modelId);
+    _active = modelId;
+    notifyListeners();
+  }
+}
+
+class _Phase3FakeDownloadService extends ModelDownloadService {
+  int downloadCalls = 0;
+  int cancelCalls = 0;
+  DownloadProgress? _onProgress;
+  Completer<bool>? _completer;
+  Object? failure;
+
+  @override
+  Future<bool> download({
+    required String url,
+    required String savePath,
+    DownloadProgress? onProgress,
+  }) {
+    downloadCalls++;
+    _onProgress = onProgress;
+    if (failure != null) return Future<bool>.error(failure!);
+    _completer = Completer<bool>();
+    return _completer!.future;
+  }
+
+  void progress(int received, int total) =>
+      _onProgress?.call(received: received, total: total);
+
+  void complete(bool success) => _completer?.complete(success);
+
+  @override
+  void cancel() => cancelCalls++;
 }
 
 class _LayoutBriefProvider extends StrategyBriefProvider {
@@ -345,6 +435,7 @@ void main() {
         _setSize(tester, size);
         final goal = _goal(1, '把长期想做的职业转型拆成真正能开始的小步骤', GoalStatus.active);
         await tester.pumpWidget(_themed(GoalDetailPage(
+          key: UniqueKey(),
           goal: goal,
           strategies: [_strategy(11, 1, '给做产品的朋友发消息，约一次咖啡聊职业方向')],
           onStrategyToggle: (_) {},
@@ -367,6 +458,32 @@ void main() {
         expect(find.text('确认完成'), findsOneWidget);
         await tester.tap(find.text('取消'));
         await _noLayoutError(tester);
+      });
+
+      testWidgets('GoalDetail：paused/completed/无策略 200%', (tester) async {
+        _setSize(tester, size);
+        for (final status in [GoalStatus.paused, GoalStatus.completed]) {
+          await tester.pumpWidget(_themed(GoalDetailPage(
+            key: UniqueKey(),
+            goal: _goal(1, '职业转型', status),
+            strategies: [
+              _strategy(11, 1, '给做产品的朋友发消息，约一次咖啡聊职业方向',
+                  completed: status == GoalStatus.completed),
+            ],
+            onStrategyToggle: (_) {},
+            onGoalStatusChange: (_) async {},
+          )));
+          await _noLayoutError(tester);
+        }
+        await tester.pumpWidget(_themed(GoalDetailPage(
+          key: UniqueKey(),
+          goal: _goal(1, '职业转型', GoalStatus.active),
+          strategies: const [],
+          onStrategyToggle: (_) {},
+          onGoalStatusChange: (_) async {},
+        )));
+        await _noLayoutError(tester);
+        expect(find.text('还没有可执行的策略'), findsOneWidget);
       });
 
       testWidgets('Goals：mixed states 与 empty', (tester) async {
@@ -395,6 +512,15 @@ void main() {
         await _noLayoutError(tester);
         expect(find.text('还没有目标'), findsOneWidget);
         expect(find.text('开始第一次对话'), findsOneWidget);
+
+        await tester.pumpWidget(_themed(GoalsPage(
+          state: DashboardState(error: 'boom'),
+          onOpenGoal: (_) {},
+          onStartConversation: () {},
+          onRetry: () {},
+        )));
+        await _noLayoutError(tester);
+        expect(find.text('重试'), findsOneWidget);
       });
 
       testWidgets('Review：empty 与 error', (tester) async {
@@ -412,19 +538,42 @@ void main() {
           onRetry: () {},
         )));
         await _noLayoutError(tester);
+
+        await tester.pumpWidget(_themed(ReviewPage(
+          state: DashboardState(crossPatterns: [
+            CrossPattern(
+              id: 1,
+              label: '想法很多，先做个小实验',
+              description: '你多次提到想试试，但还没有最小的验证动作。',
+              detectedAt: _now,
+            ),
+          ]),
+          onStartConversation: () {},
+          onReturnToday: () {},
+          onRetry: () {},
+        )));
+        await _noLayoutError(tester);
+        expect(find.text('想法很多，先做个小实验'), findsOneWidget);
       });
 
       testWidgets('History：empty 与 error', (tester) async {
         _setSize(tester, size);
         final empty = HistoryProvider(conversationService: _EmptyConversationService());
         await empty.loadAll();
-        await tester.pumpWidget(_themed(HistoryPage(provider: empty)));
+        await tester.pumpWidget(_themed(HistoryPage(key: UniqueKey(), provider: empty)));
         await _noLayoutError(tester);
 
         final failing = HistoryProvider(conversationService: _FailingConversationService());
         await failing.loadAll();
-        await tester.pumpWidget(_themed(HistoryPage(provider: failing)));
+        await tester.pumpWidget(_themed(HistoryPage(key: UniqueKey(), provider: failing)));
         await _noLayoutError(tester);
+
+        final listed = HistoryProvider(conversationService: _OneConversationService());
+        await listed.loadAll();
+        await tester.pumpWidget(_themed(HistoryPage(key: UniqueKey(), provider: listed)));
+        await _noLayoutError(tester);
+        expect(find.text('关于职业转型的对话'), findsOneWidget);
+        expect(find.byTooltip('收藏'), findsOneWidget);
       });
 
       testWidgets('History 卡片：删除确认 dialog 200% 下可读可点', (tester) async {
@@ -466,6 +615,12 @@ void main() {
           strategies: const [],
         )));
         await _noLayoutError(tester);
+
+        await tester.pumpWidget(_themed(StrategyDetailPage(
+          goal: goal,
+          strategies: [_strategy(11, 1, '给做产品的朋友发消息，约一次咖啡聊职业方向')],
+        )));
+        await _noLayoutError(tester);
       });
 
       testWidgets('Chat：长 Markdown 与失败视图', (tester) async {
@@ -493,6 +648,7 @@ void main() {
         await tester.pumpWidget(Provider<ModelGateway>.value(
           value: gateway,
           child: _themed(ChatPage(
+            key: UniqueKey(),
             topic: '布局检查',
             providerFactory: ({required String topic, Conversation? conversation}) =>
                 provider,
@@ -503,20 +659,140 @@ void main() {
         final llm = FakeLlm()..throwOnEnsureReady = StateError('本地模型文件损坏');
         await tester.pumpWidget(Provider<ModelGateway>.value(
           value: FakeGateway(llm: llm),
-          child: _themed(const ChatPage(topic: '失败检查')),
+          child: _themed(ChatPage(key: UniqueKey(), topic: '失败检查')),
         ));
         await _noLayoutError(tester);
+      });
+
+      testWidgets('Chat：ThinkingPanel 展开与云端失败 200%', (tester) async {
+        _setSize(tester, size);
+        final gateway = _readyGateway();
+        final history = Conversation(
+          id: 1,
+          topic: '思考面板',
+          messages: [
+            ChatMessage(
+              role: MessageRole.ai,
+              content: '这是一条已经完成的回答。',
+              thinking: '先把问题拆成几个可以验证的小步骤，再逐一检查。',
+              round: 1,
+            ),
+          ],
+          createdAt: _now,
+          updatedAt: _now,
+        );
+        final provider = ChatProvider(
+          topic: '思考面板',
+          conversation: history,
+          gateway: gateway,
+          dashboardRepo: _EmptyDashboardRepo(),
+        );
+        await tester.pumpWidget(Provider<ModelGateway>.value(
+          value: gateway,
+          child: _themed(ChatPage(
+            key: UniqueKey(),
+            topic: '思考面板',
+            providerFactory: ({required String topic, Conversation? conversation}) =>
+                provider,
+          )),
+        ));
+        await _noLayoutError(tester);
+        final header = find.textContaining('思考过程 ·');
+        expect(header, findsOneWidget);
+        await tester.tap(header);
+        await _noLayoutError(tester);
+        expect(find.textContaining('先把问题拆成几个可以验证的小步骤'), findsOneWidget);
+
+        await SettingsRepository.instance.setChatCloudMode(true);
+        addTearDown(() async {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.clear();
+        });
+        final llm = FakeLlm()..throwOnEnsureReady = StateError('云端 API 未配置完整');
+        await tester.pumpWidget(Provider<ModelGateway>.value(
+          value: FakeGateway(llm: llm),
+          child: _themed(ChatPage(key: UniqueKey(), topic: '云端失败')),
+        ));
+        await _noLayoutError(tester);
+        expect(find.text('还不能开始对话'), findsOneWidget);
+        expect(find.text('去设置'), findsOneWidget);
+      });
+
+      testWidgets('Chat：流式思考/正文与停止 200%', (tester) async {
+        _setSize(tester, size);
+        final llm = FakeLlm()..ready = true;
+        llm.markReadiness(const LlmReadiness.ready());
+        final gateway = FakeGateway(llm: llm);
+        final deltas = StreamController<ChatDelta>();
+        addTearDown(deltas.close);
+        llm.onConverseDeltas = (_) => deltas.stream;
+        final provider = ChatProvider(
+          topic: '流式',
+          conversation: Conversation(
+            id: 1,
+            topic: '流式',
+            messages: [],
+            createdAt: _now,
+            updatedAt: _now,
+          ),
+          gateway: gateway,
+          conversationService: _NoopConversationService(),
+          dashboardRepo: _EmptyDashboardRepo(),
+        );
+        await tester.pumpWidget(Provider<ModelGateway>.value(
+          value: gateway,
+          child: _themedReduced(ChatPage(
+            key: UniqueKey(),
+            topic: '流式',
+            providerFactory: ({required String topic, Conversation? conversation}) =>
+                provider,
+          )),
+        ));
+        await tester.pumpAndSettle();
+
+        unawaited(provider.sendMessage('请给我一个可执行的下一步'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 20));
+        expect(find.byTooltip('停止生成'), findsOneWidget);
+        expect(find.text('正在思考...'), findsOneWidget);
+
+        deltas.add(const ChatDelta(kind: ChatDeltaKind.think, text: '先拆解问题，再给下一步。'));
+        await tester.pump();
+        deltas.add(const ChatDelta.body('今天先做一件十分钟能完成的小事。'));
+        await tester.pump();
+        await _noLayoutError(tester);
+        expect(find.textContaining('今天先做一件十分钟能完成的小事'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('停止生成'));
+        await _noLayoutError(tester);
+        expect(find.byTooltip('发送消息'), findsOneWidget);
       });
 
       testWidgets('Brief：三区内容+部分已处理', (tester) async {
         _setSize(tester, size);
         final provider = _LayoutBriefProvider(_briefState());
         await tester.pumpWidget(_themed(StrategyBriefPage(
+          key: UniqueKey(),
           conversation: Conversation(id: 1, topic: '测试', createdAt: _now, updatedAt: _now),
           provider: provider,
           onReturnToday: () {},
         )));
         await _noLayoutError(tester);
+
+        final ignoredProvider = _LayoutBriefProvider(_briefState().copyWith(
+          confirmedNewGoals: const {},
+          ignoredNewGoals: {0},
+          ignoredGoalUpdates: {0},
+          ignoredInsights: {0},
+        ));
+        await tester.pumpWidget(_themed(StrategyBriefPage(
+          key: UniqueKey(),
+          conversation: Conversation(id: 1, topic: '测试', createdAt: _now, updatedAt: _now),
+          provider: ignoredProvider,
+          onReturnToday: () {},
+        )));
+        await _noLayoutError(tester);
+        expect(find.textContaining('已忽略'), findsWidgets);
       });
 
       testWidgets('Brief：error 与 noContent 在 200% 下可读可点', (tester) async {
@@ -526,6 +802,7 @@ void main() {
           errorMessage: '分析失败了，请重试。',
         ));
         await tester.pumpWidget(_themed(StrategyBriefPage(
+          key: UniqueKey(),
           conversation: Conversation(id: 1, topic: '测试', createdAt: _now, updatedAt: _now),
           provider: errorProvider,
           onReturnToday: () {},
@@ -538,6 +815,7 @@ void main() {
           StrategyBriefState(status: BriefStatus.noContent),
         );
         await tester.pumpWidget(_themed(StrategyBriefPage(
+          key: UniqueKey(),
           conversation: Conversation(id: 1, topic: '测试', createdAt: _now, updatedAt: _now),
           provider: emptyProvider,
           onReturnToday: () {},
@@ -572,6 +850,45 @@ void main() {
         await _noLayoutError(tester);
       });
 
+      testWidgets('Settings：完整配置、云端同意与 AI 推送同意 200%', (tester) async {
+        _setSize(tester, size);
+        final repo = SettingsRepository.instance;
+        await repo.setCloudApiBaseUrl('https://api.deepseek.com');
+        await repo.setCloudApiKey('sk-test');
+        await repo.setCloudModelName('deepseek-chat');
+        await repo.setChatCloudConsented(false);
+        await repo.setAiPushConsented(false);
+        await repo.setChatCloudMode(false);
+        await repo.setUseAiOptimizedPush(false);
+        addTearDown(() async {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.clear();
+        });
+
+        await tester.pumpWidget(_themed(const SettingsPage()));
+        await _noLayoutError(tester);
+        expect(find.textContaining('还缺：'), findsNothing);
+
+        final modeTile = find.widgetWithText(SwitchListTile, '云端对话模式');
+        await tester.ensureVisible(modeTile);
+        await tester.pumpAndSettle();
+        await tester.tap(modeTile);
+        await _noLayoutError(tester);
+        expect(find.text('云端对话说明'), findsOneWidget);
+        await tester.tap(find.text('同意并开启'));
+        await _noLayoutError(tester);
+        expect(repo.chatCloudMode, isTrue);
+
+        final pushTile = find.widgetWithText(SwitchListTile, 'AI 优化推送');
+        await tester.ensureVisible(pushTile);
+        await tester.pumpAndSettle();
+        await tester.tap(pushTile);
+        await _noLayoutError(tester);
+        expect(find.text('AI 优化推送说明'), findsOneWidget);
+        await tester.tap(find.text('取消'));
+        await _noLayoutError(tester);
+      });
+
       testWidgets('InAppBanner：200% 下整体/关闭可访问', (tester) async {
         _setSize(tester, size);
         late BuildContext host;
@@ -602,6 +919,84 @@ void main() {
         expect(find.text(AvailableModel.available.first.name), findsOneWidget);
       });
 
+      testWidgets('ModelManage：进度/完成/取消/失败 200%', (tester) async {
+        _setSize(tester, size);
+        final manager = _Phase3FakeModelManager();
+        final service = _Phase3FakeDownloadService();
+        await tester.pumpWidget(ChangeNotifierProvider<ActiveModelManager>.value(
+          value: manager,
+          child: _themed(ModelManagePage(
+            key: UniqueKey(),
+            downloadService: service,
+          )),
+        ));
+        await _noLayoutError(tester);
+
+        await tester.tap(find.widgetWithText(OutlinedButton, '下载').first);
+        await tester.pump();
+        await tester.pump();
+        expect(service.downloadCalls, 1);
+        service.progress(50, 100);
+        await tester.pump();
+        expect(find.text('50%'), findsOneWidget);
+        _auditNow(tester);
+
+        service.complete(true);
+        await _noLayoutError(tester);
+        expect(manager.isDownloaded(AvailableModel.available.first.id), isTrue);
+
+        final secondDownload =
+            find.widgetWithText(OutlinedButton, '下载').first;
+        await tester.scrollUntilVisible(
+          secondDownload,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(secondDownload);
+        await tester.pump();
+        await tester.pump();
+        final cancelButton =
+            find.widgetWithText(TextButton, '取消').first;
+        await tester.ensureVisible(cancelButton);
+        await tester.pump();
+        await tester.tap(cancelButton);
+        await tester.pump();
+        expect(service.cancelCalls, 1);
+        service.complete(false);
+        await tester.pump();
+        await _noLayoutError(tester);
+
+        final failingService = _Phase3FakeDownloadService()
+          ..failure = StateError('网络下载失败');
+        await tester.pumpWidget(ChangeNotifierProvider<ActiveModelManager>.value(
+          value: manager,
+          child: _themed(ModelManagePage(
+            key: UniqueKey(),
+            downloadService: failingService,
+          )),
+        ));
+        await _noLayoutError(tester);
+        await tester.drag(
+          find.byType(Scrollable).first,
+          const Offset(0, 1200),
+        );
+        await tester.pumpAndSettle();
+        final failingDownload =
+            find.widgetWithText(OutlinedButton, '下载').first;
+        await tester.scrollUntilVisible(
+          failingDownload,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(failingDownload);
+        await tester.pump();
+        await tester.pump();
+        await _noLayoutError(tester);
+        expect(find.textContaining('网络下载失败'), findsOneWidget);
+      });
+
       testWidgets('AppShell：四项导航', (tester) async {
         _setSize(tester, size);
         final provider = DashboardProvider(
@@ -620,6 +1015,19 @@ void main() {
         await _noLayoutError(tester);
         expect(find.byType(NavigationBar), findsOneWidget);
         expect(find.byKey(const ValueKey('nav-today')), findsOneWidget);
+        for (final (key, index) in [
+          ('nav-goals', 1),
+          ('nav-review', 2),
+          ('nav-me', 3),
+          ('nav-today', 0),
+        ]) {
+          await tester.tap(find.byKey(ValueKey(key)));
+          await _noLayoutError(tester);
+          expect(
+            tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+            index,
+          );
+        }
       });
     });
   }

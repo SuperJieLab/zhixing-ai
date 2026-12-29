@@ -108,6 +108,22 @@ void main() {
     expect(text.style?.decoration, TextDecoration.lineThrough);
   });
 
+  testWidgets('未完成策略正文使用不透明 ink', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: GoalDetailPage(
+        goal: _goal(GoalStatus.active),
+        strategies: [_strategy()],
+        onStrategyToggle: (_) {},
+        onGoalStatusChange: (_) async {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final text = tester.widget<Text>(find.text('给做产品的朋友发消息'));
+    expect(text.style?.color, AppTokens.light.ink);
+    expect(text.style?.color?.a, 1.0);
+  });
+
   testWidgets('策略卡完成/取消先确认：取消不回调、确认才回调', (tester) async {
     var toggled = 0;
     await tester.pumpWidget(MaterialApp(

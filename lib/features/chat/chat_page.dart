@@ -306,7 +306,9 @@ class _ChatPageState extends State<ChatPage> {
                     child: Row(
                       children: [
                         SizedBox(width: AppSpacing.xxxl + AppSpacing.sm),
-                        _ThinkingIndicator(),
+                        _ThinkingIndicator(
+                          key: ValueKey('thinking-indicator'),
+                        ),
                       ],
                     ),
                   ),
@@ -414,7 +416,7 @@ class _ChatPageState extends State<ChatPage> {
 
 /// AI「思考中」动画指示器
 class _ThinkingIndicator extends StatefulWidget {
-  const _ThinkingIndicator();
+  const _ThinkingIndicator({super.key});
 
   @override
   State<_ThinkingIndicator> createState() => _ThinkingIndicatorState();

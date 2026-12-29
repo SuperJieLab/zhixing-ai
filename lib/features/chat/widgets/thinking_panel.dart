@@ -76,9 +76,11 @@ class _ThinkingPanelState extends State<ThinkingPanel> {
                       color: tokens.clayInk,
                     ),
                     const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      label,
-                      style: AppTypography.meta.copyWith(color: tokens.clayInk),
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: AppTypography.meta.copyWith(color: tokens.clayInk),
+                      ),
                     ),
                   ],
                 ),

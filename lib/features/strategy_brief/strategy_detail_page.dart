@@ -112,10 +112,12 @@ class StrategyDetailPage extends StatelessWidget {
                                         color: tokens.muted,
                                       ),
                                       const SizedBox(width: AppSpacing.xs),
-                                      Text(
-                                        '下一步: ${s.nextStep}',
-                                        style: AppTypography.meta.copyWith(
-                                          color: tokens.muted,
+                                      Expanded(
+                                        child: Text(
+                                          '下一步: ${s.nextStep}',
+                                          style: AppTypography.meta.copyWith(
+                                            color: tokens.muted,
+                                          ),
                                         ),
                                       ),
                                     ],

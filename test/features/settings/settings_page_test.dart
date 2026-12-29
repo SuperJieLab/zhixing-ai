@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zhixing_ai/core/data/repository/settings_repository.dart';
+import 'package:zhixing_ai/core/ui/app_tokens.dart';
 import 'package:zhixing_ai/core/ui/theme.dart';
 import 'package:zhixing_ai/features/settings/settings_page.dart';
 
@@ -35,6 +36,18 @@ void main() {
   testWidgets('设置按设备与模型 / 云端对话 / 提醒分组，云端配置先于开关',
       (tester) async {
     await _pump(tester);
+
+    expect(
+      tester.widget<Text>(find.text('设备与模型')).style?.color,
+      AppTokens.light.ink,
+    );
+    expect(
+      tester
+          .widget<Text>(find.text('修改后下次加载模型时生效，当前对话不受影响。'))
+          .style
+          ?.color,
+      AppTokens.light.muted,
+    );
 
     expect(find.text('设备与模型'), findsOneWidget);
     expect(find.text('云端对话'), findsOneWidget);

@@ -466,6 +466,20 @@ void main() {
     await tester.pump();
     await tester.tap(find.byIcon(Icons.send_rounded));
     await tester.pump(const Duration(milliseconds: 20));
+    final indicator = find.byKey(const ValueKey('thinking-indicator'));
+    expect(indicator, findsOneWidget);
+    List<double> dotScales() => tester
+        .widgetList<Transform>(find.descendant(
+          of: indicator,
+          matching: find.byType(Transform),
+        ))
+        .map((transform) => transform.transform.getMaxScaleOnAxis())
+        .toList();
+    final before = dotScales();
+    expect(before, isNotEmpty);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(dotScales(), before, reason: '减弱动效时思考指示器不应继续动画');
+
     response.add('一段会撑出滚动区域的长流式内容${'内容' * 200}');
     await tester.pump(const Duration(milliseconds: 10));
 
