@@ -107,7 +107,8 @@ class ModelGateway {
         _modeSource = modeSource, // ignore: prefer_initializing_formals
         _policyFactory = policyFactory, // ignore: prefer_initializing_formals
         _deliveryFactory = deliveryFactory { // ignore: prefer_initializing_formals
-    // D3：模式变更 → 窗口游标与挤出记账重置（摘要正文跨模式保留）。
+    // 模式变更不再清游标：`k` 是消息下标、跨模式语义不变；摘要与游标一起保留，
+    // 下一轮按新模式的 estimator/budget 重新算总账（S6 / 审计 #8）。
     _modeSource.addListener(_onModeChanged);
   }
 
@@ -127,11 +128,10 @@ class ModelGateway {
   ContextPolicy? _cloudPolicy;
 
   void _onModeChanged() {
-    final before = _state.k;
-    _state.resetWindow();
     AppLogger.info('ModelGateway',
-        '模式切换，窗口状态已重置（游标 $before → 0，摘要保留 '
-        '${_state.summary.isEmpty ? '无' : '${_state.summary.length}字'}）');
+        '模式切换，保留摘要与覆盖游标 k=${_state.k} '
+        '（摘要 ${_state.summary.isEmpty ? '无' : '${_state.summary.length}字'}）；'
+        '下一轮按新模式预算重新装配');
   }
 
   /// 释放订阅（App 生命周期内通常不调用；测试清理用）。状态与策略随实例
@@ -209,9 +209,13 @@ class ModelGateway {
     final card = a.summaryCard;
     return '装配[${_modeSource.value.name}]: 窗口 ${a.messages.length} 条'
         ' · 用量 ${a.estimatedCost}/${a.budget} ($pct%)'
+        ' · 压前 ${a.costBefore} / 触发线 ${a.triggerLine}'
         ' · 摘要 ${card == null ? '无' : '${card.length}字'}'
         ' · 游标 k=${_state.k}'
-        '${a.evictedCount > 0 ? ' · 本轮挤出 ${a.evictedCount} 条' : ''}';
+        ' · 压缩 ${a.compactionRounds} 轮'
+        '${a.summaryFailed ? ' · 摘要失败' : ''}'
+        '${a.evictedCount > 0 ? ' · 本轮挤出 ${a.evictedCount} 条' : ''}'
+        '${a.temporaryOmitted > 0 ? ' · 临时收缩 ${a.temporaryOmitted} 条' : ''}';
   }
 
   /// 按模式现选策略（D2：每轮现取模式源现值，切换下一轮自然生效）。

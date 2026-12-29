@@ -15,6 +15,7 @@ class LocalContextPolicy extends BaseContextPolicy {
     required super.estimator,
     super.summarizer,
     int? budget,
+    super.summaryInputBudget,
   }) : super(
           budget: budget ?? AppConstants.localInputBudget,
           minKeep: 2,

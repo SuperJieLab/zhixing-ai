@@ -253,7 +253,7 @@ void main() {
       expect(identical(policy.lastState, first), isTrue);
     });
 
-    test('模式切换：窗口游标与记账清零，摘要正文保留', () async {
+    test('模式切换：摘要与覆盖游标都保留（不再 resetWindow）', () async {
       // 首轮模拟真实策略：挤出 + 写摘要
       policy.onAssemble = (state) {
         state.k = 3;
@@ -263,12 +263,12 @@ void main() {
       await gateway.converse([user('a')], systemPrompt: 's').toList();
       expect(policy.lastState!.k, 3);
 
-      modeSource.value = ChatMode.cloud; // D3：切换触发 resetWindow
+      modeSource.value = ChatMode.cloud;
 
-      expect(policy.lastState!.k, 0);
-      expect(policy.lastState!.lastEligibleLength, 0);
+      expect(policy.lastState!.k, 3);
+      expect(policy.lastState!.lastEligibleLength, 5);
       expect(policy.lastState!.pendingForceKeep, isNull);
-      expect(policy.lastState!.summary, '旧摘要正文'); // 摘要跨模式保留
+      expect(policy.lastState!.summary, '旧摘要正文');
     });
 
     test('会话切换：压缩状态整体作废（摘要与游标都只属于上一个会话）', () async {
@@ -388,6 +388,36 @@ void main() {
           AppConstants.cloudInputBudget ~/ 200 + 10, (i) => user('m' * 200));
       final keptBig = gateway.truncateForAsk(big, system: 's');
       expect(keptBig.length, lessThan(big.length));
+    });
+  });
+
+  group('装配日志（S9）', () {
+    test('阈值触发的装配：日志带触发前成本、触发线、轮数、失败与临时收缩', () async {
+      final logs = <String>[];
+      final oldDebugPrint = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) {
+        if (message != null) logs.add(message);
+      };
+      addTearDown(() => debugPrint = oldDebugPrint);
+
+      policy.build = (_) => AssembledContext(
+            messages: [user('a')],
+            costBefore: 321,
+            triggerLine: 456,
+            compactionRounds: 2,
+            summaryFailed: true,
+            temporaryOmitted: 1,
+            evictedCount: 3,
+          );
+
+      await gateway.converse([user('a')], systemPrompt: 's').toList();
+
+      final line = logs.firstWhere((l) => l.contains('装配['));
+      expect(line, contains('压前 321'));
+      expect(line, contains('触发线 456'));
+      expect(line, contains('压缩 2 轮'));
+      expect(line, contains('摘要失败'));
+      expect(line, contains('临时收缩 1 条'));
     });
   });
 }

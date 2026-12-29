@@ -73,7 +73,11 @@ void main() {
     test('超预算时移出消息交给注入的摘要器（能力对等，端侧用端侧模型）', () async {
       final summarizer = _EchoSummarizer();
       // 预算极小 → 除保底 2 条外全部移出
-      final policy = LocalContextPolicy(estimator: LlamaTemplateEstimator(), budget: 1, summarizer: summarizer);
+      final policy = LocalContextPolicy(
+          estimator: LlamaTemplateEstimator(),
+          budget: 1,
+          summarizer: summarizer,
+          summaryInputBudget: 100000);
 
       final ctx = await policy.assemble([
         _user('第一问很长很长的问题'),
@@ -186,6 +190,7 @@ void main() {
         estimator: LlamaTemplateEstimator(),
         budget: 100,
         summarizer: _EchoSummarizer(),
+        summaryInputBudget: 100000,
       );
       final state = ContextState();
       final history = [msg(1), msg(2), msg(3), msg(4)].map(_user).toList();

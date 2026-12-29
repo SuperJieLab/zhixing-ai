@@ -6,6 +6,9 @@
 ///
 /// [lastEligibleLength] 与 [k] 的两条防御共同保证与「存完整窗口列表」等价：
 /// ① 长度比上次**变短** → [reset]；② 游标越界 → [reset]。
+///
+/// 模式切换**不再重置**：`k` 是消息下标，不随度量单位变化；摘要与 k 一起跨模式
+/// 保留（2026-12-29 F2 决定，替代此前 `resetWindow` 清 k 留摘要的行为）。
 class ContextState {
   /// 滚动摘要正文（首次为空串）。
   String summary;
@@ -19,11 +22,16 @@ class ContextState {
   /// 待执行的强制收缩条数（由策略的 `handleOverflow` 置位，下次装配生效）。
   int? pendingForceKeep;
 
+  /// 复位代数：每次 [reset] 自增。装配在 `await` 摘要前后比对它，
+  /// 若期间被 reset（会话切换 / 历史变短），就丢弃本轮结果，不写 state。
+  int revision;
+
   ContextState({
     this.summary = '',
     this.k = 0,
     this.lastEligibleLength = 0,
     this.pendingForceKeep,
+    this.revision = 0,
   });
 
   /// 回到初始状态（新对话 / 重新初始化 / 历史回退）。
@@ -32,20 +40,11 @@ class ContextState {
     k = 0;
     lastEligibleLength = 0;
     pendingForceKeep = null;
-  }
-
-  /// 仅重置窗口游标与挤出记账，**保留摘要正文**。
-  ///
-  /// 供后端模式切换使用（design D3）：两端窗口宽度不同（度量单位、预算都
-  /// 不同），游标 `k` 跨模式语义会漂；而摘要正文与后端无关，可跨模式保留。
-  void resetWindow() {
-    k = 0;
-    lastEligibleLength = 0;
-    pendingForceKeep = null;
+    revision += 1;
   }
 
   @override
   String toString() => 'ContextState(k: $k, summary: '
       '${summary.isEmpty ? 'none' : '${summary.length}字'}, '
-      'lastEligibleLength: $lastEligibleLength)';
+      'lastEligibleLength: $lastEligibleLength, revision: $revision)';
 }

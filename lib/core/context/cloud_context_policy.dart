@@ -32,6 +32,7 @@ class CloudContextPolicy extends BaseContextPolicy {
   CloudContextPolicy({
     super.summarizer,
     int? budget,
+    super.summaryInputBudget,
   }) : super(
           estimator: CharCountEstimator(),
           budget: budget ?? AppConstants.cloudInputBudget,

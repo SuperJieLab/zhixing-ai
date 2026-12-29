@@ -180,20 +180,20 @@ void main() {
       final summarizer = _RecordingSummarizer();
       final policy = _TestPolicy(
         estimator: _CharEstimator(),
-        budget: 60,
+        budget: 1000,
         summarizer: summarizer,
         minKeep: 1,
       );
 
       final ctx = await policy.assemble(
-          [_msg('a' * 50), _msg('b' * 50)],
+          [_msg('a' * 450), _msg('b' * 450)],
           state: state);
 
-      expect(_contents(ctx.messages), 'b' * 50);
+      expect(_contents(ctx.messages), 'b' * 450);
       expect(ctx.summaryCard, '【此前对话摘要】\n摘要(1)');
       expect(summarizer.calls.length, 1);
       expect(summarizer.calls.single.previous, '');
-      expect(_contents(summarizer.calls.single.evicted), 'a' * 50);
+      expect(_contents(summarizer.calls.single.evicted), 'a' * 450);
       expect(state.k, 1); // 游标前移 1 条
       expect(state.summary, '摘要(1)');
     });
@@ -202,21 +202,21 @@ void main() {
       final summarizer = _RecordingSummarizer();
       final policy = _TestPolicy(
         estimator: _CharEstimator(),
-        budget: 60,
+        budget: 1000,
         summarizer: summarizer,
         minKeep: 1,
       );
 
       // 第一次：移出 m1
-      await policy.assemble([_msg('a' * 50), _msg('b' * 50)], state: state);
+      await policy.assemble([_msg('a' * 450), _msg('b' * 450)], state: state);
       // 第二次：历史增长，预算内只住得下 m3，m1+m2 被移出，但 m1 已摘要过
       final ctx = await policy.assemble(
-          [_msg('a' * 50), _msg('b' * 50), _msg('c' * 50)],
+          [_msg('a' * 450), _msg('b' * 450), _msg('c' * 450)],
           state: state);
 
       expect(summarizer.calls.length, 2);
       expect(summarizer.calls.last.previous, '摘要(1)');
-      expect(_contents(summarizer.calls.last.evicted), 'b' * 50);
+      expect(_contents(summarizer.calls.last.evicted), 'b' * 450);
       expect(ctx.summaryCard, isNotNull);
       expect(ctx.summaryCard, startsWith(kSummaryCardPrefix));
     });
@@ -225,12 +225,12 @@ void main() {
       final summarizer = _RecordingSummarizer();
       final policy = _TestPolicy(
         estimator: _CharEstimator(),
-        budget: 60,
+        budget: 1000,
         summarizer: summarizer,
         minKeep: 1,
       );
 
-      final history = [_msg('a' * 50), _msg('b' * 50)];
+      final history = [_msg('a' * 450), _msg('b' * 450)];
       await policy.assemble(history, state: state);
       final ctx = await policy.assemble(history, state: state);
 
@@ -238,21 +238,24 @@ void main() {
       expect(ctx.summaryCard, isNotNull);
     });
 
-    test('摘要器抛错：回落为纯丢弃，不向上抛、保留旧卡', () async {
+    test('摘要器抛错：失败不提交，窗口原样返回（旧摘要保留）', () async {
       final summarizer = _RecordingSummarizer()..throwError = Exception('boom');
       final policy = _TestPolicy(
         estimator: _CharEstimator(),
-        budget: 60,
+        budget: 1000,
         summarizer: summarizer,
         minKeep: 1,
       );
 
       final ctx = await policy.assemble(
-          [_msg('a' * 50), _msg('b' * 50)],
+          [_msg('a' * 450), _msg('b' * 450)],
           state: state);
 
-      expect(_contents(ctx.messages), 'b' * 50); // 窗口仍正常
-      expect(ctx.summaryCard, isNull); // 无摘要问世
+      expect(_contents(ctx.messages), '${'a' * 450},${'b' * 450}');
+      expect(ctx.summaryCard, isNull);
+      expect(state.k, 0);
+      expect(ctx.summaryFailed, isTrue);
+      expect(ctx.compactionRounds, 0);
     });
 
     test('无摘要器：仍能装窗，移出消息静默丢弃', () async {
@@ -272,16 +275,16 @@ void main() {
 
     test('摘要超长被截断到上限', () async {
       final summarizer = _RecordingSummarizer()
-        ..impl = (_, _) => 'x' * 500;
+        ..impl = (_, _) => 'x' * 4500;
       final policy = _TestPolicy(
         estimator: _CharEstimator(),
-        budget: 60,
+        budget: 1000,
         summarizer: summarizer,
         minKeep: 1,
       );
 
       final ctx = await policy.assemble(
-          [_msg('a' * 50), _msg('b' * 50)],
+          [_msg('a' * 450), _msg('b' * 450)],
           state: state);
 
       expect(ctx.summaryCard, '【此前对话摘要】\n${'x' * 200}…');
@@ -359,13 +362,13 @@ void main() {
       final summarizer = _RecordingSummarizer();
       final policy = _TestPolicy(
         estimator: _CharEstimator(),
-        budget: 60,
+        budget: 1000,
         summarizer: summarizer,
         minKeep: 1,
       );
 
       final before = await policy.assemble(
-          [_msg('a' * 50), _msg('b' * 50)],
+          [_msg('a' * 450), _msg('b' * 450)],
           state: state);
       expect(state.summary, isNotEmpty);
       expect(before.messages.length, 1); // 窗口 = eligible[k..]
@@ -385,23 +388,23 @@ void main() {
       final summarizer = _RecordingSummarizer();
       final policy = _TestPolicy(
         estimator: _CharEstimator(),
-        budget: 60,
+        budget: 1000,
         summarizer: summarizer,
         minKeep: 1,
       );
 
-      final long = [_msg('a' * 50), _msg('b' * 50), _msg('c' * 50)];
+      final long = [_msg('a' * 450), _msg('b' * 450), _msg('c' * 450)];
       await policy.assemble(long, state: state);
       await policy.assemble(long, state: state); // 游标推进到 2
       expect(state.k, 2);
 
       // 换会话 / 历史回退：只剩 2 条
       final ctx = await policy.assemble(
-          [_msg('x' * 50), _msg('y' * 50)],
+          [_msg('x' * 450), _msg('y' * 450)],
           state: state);
 
       expect(state.k, 1); // reset 后按新历史重新装窗（移出 1 条）
-      expect(_contents(ctx.messages), 'y' * 50);
+      expect(_contents(ctx.messages), 'y' * 450);
     });
 
     test('游标越界 → reset：不静默错位', () async {

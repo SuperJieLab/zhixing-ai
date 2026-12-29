@@ -47,10 +47,12 @@ List<ChatMessage> _history(int n) => [
 CloudContextPolicy _policy({
   int? budget,
   ConversationSummarizer? summarizer,
+  int? summaryInputBudget,
 }) =>
     CloudContextPolicy(
       budget: budget,
       summarizer: summarizer ?? _FakeSummarizer(),
+      summaryInputBudget: summaryInputBudget,
     );
 
 // ───────────── Ⅱ CloudCompletionRequest 传输层：mock 端点 ─────────────
@@ -156,7 +158,7 @@ void main() {
   // ── 小预算触发压缩：仅留 minKeep，移出消息进摘要器 ──
   test('预算不足：仅留保底尾部，移出消息进摘要器并产出摘要卡', () async {
     final fake = _FakeSummarizer();
-    final p = _policy(budget: 0, summarizer: fake);
+    final p = _policy(budget: 0, summarizer: fake, summaryInputBudget: 100000);
     final ctx = await p.assemble(_history(4),
         state: ContextState(), systemPrompt: 'x' * 50);
 
@@ -180,7 +182,7 @@ void main() {
 
   // ── 会话生命周期：reset 清空摘要与覆盖游标 ──
   test('reset：清空摘要与覆盖游标', () async {
-    final p = _policy(budget: 0, summarizer: _FakeSummarizer());
+    final p = _policy(budget: 0, summarizer: _FakeSummarizer(), summaryInputBudget: 100000);
     final state = ContextState();
     final ctx = await p.assemble(_history(4),
         state: state, systemPrompt: 'x' * 50);

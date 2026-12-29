@@ -1,6 +1,7 @@
 import 'package:zhixing_ai/core/data/models/chat_models.dart';
 import 'package:zhixing_ai/core/context/context_budget.dart';
 import 'package:zhixing_ai/core/context/context_state.dart';
+import 'package:zhixing_ai/core/context/summary_prompt.dart';
 
 /// 转换段（context 域）：对话历史 + 会话压缩状态 → 本次请求实际要发送的上下文。
 ///
@@ -43,11 +44,26 @@ class AssembledContext {
   /// 本次装配使用的输入预算（与 [estimatedCost] 同度量单位）。
   final int budget;
 
-  /// 本轮被挤出窗口的消息条数（>0 即本轮触发了压缩）。
+  /// 本轮未进入返回窗口的消息条数（>0 即本轮触发了压缩或临时收缩）。
   ///
-  /// 与 `state.k`（累计挤出）不同，它是**本轮增量**：压缩是突发行为，
-  /// 只看累计游标看不出「这一轮为什么卡」。
+  /// 摘要成功提交时它等于本轮 `k` 的增量；失败后的临时收缩也算在这里。
+  /// 与 `state.k`（累计）不同，它是**本轮增量**。
   final int evictedCount;
+
+  /// 本轮压缩前的总预估（人设 + 摘要卡 + 窗口消息）；未压缩时等于 [estimatedCost]。
+  final int costBefore;
+
+  /// 本轮的触发线（`budget × triggerRatio` 向下取整）；未压缩时也可用于排查。
+  final int triggerLine;
+
+  /// 本次装配成功提交的压缩轮数（0 = 未触发或摘要失败）。
+  final int compactionRounds;
+
+  /// 本轮是否发生过摘要失败（抛错 / 空结果）。失败不提交，旧摘要保留。
+  final bool summaryFailed;
+
+  /// 本轮未提交（`k` 未前移）的临时收缩条数；没有则 0。
+  final int temporaryOmitted;
 
   const AssembledContext({
     required this.messages,
@@ -55,12 +71,20 @@ class AssembledContext {
     this.estimatedCost = 0,
     this.budget = 0,
     this.evictedCount = 0,
+    this.costBefore = 0,
+    this.triggerLine = 0,
+    this.compactionRounds = 0,
+    this.summaryFailed = false,
+    this.temporaryOmitted = 0,
   });
 
   @override
   String toString() => 'AssembledContext(messages: ${messages.length}, '
       'summaryCard: ${summaryCard == null ? 'none' : '${summaryCard!.length}字'}, '
-      'cost: $estimatedCost/$budget, evicted: $evictedCount)';
+      'cost: $estimatedCost/$budget, evicted: $evictedCount, '
+      'costBefore: $costBefore, triggerLine: $triggerLine, '
+      'rounds: $compactionRounds, summaryFailed: $summaryFailed, '
+      'temporaryOmitted: $temporaryOmitted)';
 }
 
 /// 上下文策略：对话历史 → 实际发送的消息。
@@ -168,17 +192,18 @@ extension _PackEntryTruncation on PackResult {
   }
 }
 
-/// 共享装配骨架（无状态）：过滤 → 装窗 → 必要时压缩成摘要卡。
+/// 共享装配骨架（无状态）：过滤 → 量总账 → 阈值触发 → 保留线选段 →
+/// 预算内分批摘要 → 成功才提交 → 重算再压 → 预算内兜底。
 ///
 /// 双端差异**全部**通过构造注入，本类内部不含任何分支化的后端概念：
 /// - 度量单位 → [estimator]（策略位②）
 /// - 预算大小 → [budget]（本地为物理硬上限，云端可设得远大于需求）
-/// - 摘要实现 → [summarizer]（策略位④；null = 无摘要能力，移出即丢弃）
-/// - 保底条数 → [minKeep]；溢出收缩 → [overflowKeep]（null = 不收缩）
+/// - 摘要实现 → [summarizer]（策略位④；null = 无摘要能力，退回旧装窗行为）
+/// - 触发线 / 保留线 → [triggerRatio] / [retainRatio]（预算的比例）
+/// - 摘要输入预算 → [summaryInputBudget]（默认 = [budget]）
 ///
-/// **窗口是派生量**（方案 A）：不持有保留列表，只用 `state.k` 记住窗口起点。
-/// 挤出时把 `k` 前移 evicted 条数，窗口随即回到预算内 ⇒ 后续若干轮不再触发
-/// 压缩（不会每轮都调摘要器），与旧实现（持有 `_retained` 列表）等价。
+/// **窗口是派生量**：不持有保留列表，只用 `state.k` 记住窗口起点。
+/// 压缩是否发生由**装配前总账**决定（不是「装窗装不下」才触发）。
 abstract class BaseContextPolicy implements ContextPolicy {
   BaseContextPolicy({
     required ContextEstimator estimator,
@@ -186,8 +211,21 @@ abstract class BaseContextPolicy implements ContextPolicy {
     ConversationSummarizer? summarizer,
     this.minKeep = 2,
     this.overflowKeep,
+    this.triggerRatio = 0.8,
+    this.retainRatio = 0.3,
+    this.maxCompactionRounds = 2,
+    int? summaryInputBudget,
   })  : _estimator = estimator, // ignore: prefer_initializing_formals
-        _summarizer = summarizer; // ignore: prefer_initializing_formals
+        _summarizer = summarizer, // ignore: prefer_initializing_formals
+        summaryInputBudget = summaryInputBudget ?? budget {
+    assert(triggerRatio > 0 && triggerRatio <= 1,
+        'triggerRatio 必须在 (0, 1] 内');
+    assert(retainRatio > 0 && retainRatio < triggerRatio,
+        'retainRatio 必须在 (0, triggerRatio) 内');
+    assert(maxCompactionRounds >= 1, 'maxCompactionRounds 至少为 1');
+    assert(minKeep >= 0, 'minKeep 不能为负');
+    assert((summaryInputBudget ?? budget) > 0, 'summaryInputBudget 必须为正');
+  }
 
   final ContextEstimator _estimator;
   final ConversationSummarizer? _summarizer;
@@ -201,8 +239,42 @@ abstract class BaseContextPolicy implements ContextPolicy {
   /// 溢出自愈时强制保留的条数；null = 不收缩（仅保留契约对称）。
   final int? overflowKeep;
 
+  /// 触发线占 [budget] 的比例（默认 0.8）；总账达到它就压缩，即使还装得下。
+  final double triggerRatio;
+
+  /// 压缩后保留部分的目标占 [budget] 的比例（默认 0.3）。
+  final double retainRatio;
+
+  /// 一次装配最多成功压缩的轮数；用尽即停（诊断可见）。
+  final int maxCompactionRounds;
+
+  /// 单次摘要请求的输入预算（与补全输入守门同源，默认 = [budget]）。
+  final int summaryInputBudget;
+
   /// 摘要正文长度上限（超出截断，与端侧摘要口径一致）。
   static const summaryCharLimit = 200;
+
+  /// 单次补全的两条消息包装开销（与 `input_guard.dart` 的 `2 × 16` 同式）。
+  static const _singleShotOverhead = 32;
+
+  /// 摘要补全的固定 user 文本（与 [AskSummarizer] 一致）。
+  static const _summaryAskUser = '请输出摘要。';
+
+  /// 本轮触发的总账线（按 [budget] 向下取整）。
+  int get triggerLine => (budget * triggerRatio).floor();
+
+  /// 压缩后保留部分的目标线（按 [budget] 向下取整）。
+  int get retainLine => (budget * retainRatio).floor();
+
+  /// 新摘要卡的预留上限（按最长摘要估）；选段时先扣掉它，保证压完 ≤ 保留线。
+  int get _maxSummaryCardCost => _estimator.estimateText(
+      '$kSummaryCardPrefix\n${'字' * (summaryCharLimit + 1)}');
+
+  /// 旧摘要卡的当前成本。
+  int _cardCost(String summary) {
+    final card = _card(summary);
+    return card == null ? 0 : _estimator.estimateText(card);
+  }
 
   @override
   void handleOverflow(ContextState state) {
@@ -227,60 +299,274 @@ abstract class BaseContextPolicy implements ContextPolicy {
     }
     state.lastEligibleLength = eligible.length;
 
-    // 窗口 = eligible[k..]（派生量，每轮现算）
-    final window = eligible.sublist(state.k);
-
-    // 预算核算：人设与上轮摘要卡都要占位
-    var baseCost =
+    final systemCost =
         systemPrompt.isEmpty ? 0 : _estimator.estimateText(systemPrompt);
-    final prevCard = _card(state.summary);
-    if (prevCard != null) baseCost += _estimator.estimateText(prevCard);
 
+    // 溢出强制收缩优先：真实上下文已撑爆，估算不可信，硬丢不摘要。
     final forceKeep = state.pendingForceKeep;
-    state.pendingForceKeep = null;
-    final forced = forceKeep != null;
+    if (forceKeep != null) {
+      state.pendingForceKeep = null;
+      return _assembleForced(eligible, state, systemCost, forceKeep);
+    }
 
-    final pack = (forced
-            ? _packOverflowHeal(window,
-                keep: forceKeep,
-                budget: budget,
-                estimator: _estimator,
-                baseCost: baseCost)
-            : packTailWithinBudget(
-                window,
-                budget: budget,
-                estimator: _estimator,
-                baseCost: baseCost,
-                minKeep: minKeep,
-              ))
-        // 入口截断：两条路径共用（正常装窗 + 自愈收缩），单条超预算在这里收口
+    final initialK = state.k;
+    final initialWindowCount = eligible.length - initialK;
+    final costBefore = systemCost +
+        _cardCost(state.summary) +
+        _estimator.estimateMessages(eligible.sublist(initialK));
+
+    // 无摘要能力：保持旧语义（只在装不下时丢最老，不做阈值触发）。
+    if (_summarizer == null) {
+      return _assembleWithoutSummarizer(
+          eligible, state, systemCost, costBefore, initialWindowCount);
+    }
+
+    final revisionAtStart = state.revision;
+    var rounds = 0;
+    var summaryFailed = false;
+
+    while (rounds < maxCompactionRounds) {
+      final window = eligible.sublist(state.k);
+      final total = systemCost +
+          _cardCost(state.summary) +
+          _estimator.estimateMessages(window);
+      if (total < triggerLine) break;
+
+      // 最老的非空前缀挤出到保留线以内；预留最长摘要卡，保底优先。
+      // 预留取「最长摘要卡成本」与「当前实际摘要卡成本」的较大者：
+      // 若估算器偏差让旧摘要比上限假设还贵，下一轮能按实际成本继续缩。
+      final summaryAllowance = _cardCost(state.summary) > _maxSummaryCardCost
+          ? _cardCost(state.summary)
+          : _maxSummaryCardCost;
+      final target = packTailWithinBudget(
+        window,
+        budget: retainLine,
+        estimator: _estimator,
+        baseCost: systemCost + summaryAllowance,
+        minKeep: minKeep,
+      );
+      if (target.evicted.isEmpty) break;
+
+      final newSummary =
+          await _summarizeInBatches(state.summary, target.evicted);
+
+      // await 期间状态被 reset（会话切换 / 历史变短）：丢弃旧结果，不写 state。
+      if (state.revision != revisionAtStart) break;
+      if (newSummary == null) {
+        summaryFailed = true;
+        break;
+      }
+
+      state.summary = _capSummary(newSummary);
+      state.k += target.evicted.length;
+      rounds += 1;
+    }
+
+    final window = eligible.sublist(state.k);
+    final baseCost = systemCost + _cardCost(state.summary);
+    var total = baseCost + _estimator.estimateMessages(window);
+    var messages = window;
+
+    // 预算内兜底：只可能来自摘要失败、minKeep 保底或轮数用尽。
+    // 不提交 state（k / summary 不动）——下一轮仍从原状态重试。
+    if (total > budget) {
+      final packed = packTailWithinBudget(
+        window,
+        budget: budget,
+        estimator: _estimator,
+        baseCost: baseCost,
+        minKeep: minKeep,
+      ).truncateOversizeTail(
+          budget: budget, estimator: _estimator, baseCost: baseCost);
+      messages = packed.kept;
+      total = packed.used;
+    }
+
+    final temporaryOmitted = window.length - messages.length;
+    final evicted = initialWindowCount - messages.length;
+
+    return AssembledContext(
+      messages: List.unmodifiable(messages),
+      summaryCard: _card(state.summary),
+      estimatedCost: total,
+      budget: budget,
+      evictedCount: evicted < 0 ? 0 : evicted,
+      costBefore: costBefore,
+      triggerLine: triggerLine,
+      compactionRounds: rounds,
+      summaryFailed: summaryFailed,
+      temporaryOmitted: temporaryOmitted,
+    );
+  }
+
+  /// 溢出自愈路径（强制保留最后 [keep] 条后按预算硬减，不摘要）。
+  AssembledContext _assembleForced(
+    List<ChatMessage> eligible,
+    ContextState state,
+    int systemCost,
+    int keep,
+  ) {
+    final window = eligible.sublist(state.k);
+    final baseCost = systemCost + _cardCost(state.summary);
+    final costBefore = baseCost + _estimator.estimateMessages(window);
+
+    final packed = _packOverflowHeal(window,
+            keep: keep, budget: budget, estimator: _estimator, baseCost: baseCost)
         .truncateOversizeTail(
             budget: budget, estimator: _estimator, baseCost: baseCost);
+    state.k += packed.evicted.length;
 
-    if (pack.evicted.isNotEmpty) {
-      // 挤出后窗口回到预算内：游标前移，后续若干轮不再触发压缩
-      state.k += pack.evicted.length;
+    return AssembledContext(
+      messages: List.unmodifiable(packed.kept),
+      summaryCard: _card(state.summary),
+      estimatedCost: packed.used,
+      budget: budget,
+      evictedCount: window.length - packed.kept.length,
+      costBefore: costBefore,
+      triggerLine: triggerLine,
+      compactionRounds: 0,
+      summaryFailed: false,
+      temporaryOmitted: 0,
+    );
+  }
 
-      // 自愈路径（forced）硬丢不摘要：真实上下文已撑爆，估算不可信
-      final summarizer = _summarizer;
-      if (!forced && summarizer != null) {
-        try {
-          final capped =
-              _capSummary(await summarizer.summarize(state.summary, pack.evicted));
-          if (capped.isNotEmpty) state.summary = capped;
-        } catch (_) {
-          // 回落：保留旧摘要，移出的消息静默丢弃（与既有端侧语义一致）
-        }
-      }
+  /// 无摘要器：沿用旧语义——只在装不下时挤，被挤出的消息直接丢弃。
+  AssembledContext _assembleWithoutSummarizer(
+    List<ChatMessage> eligible,
+    ContextState state,
+    int systemCost,
+    int costBefore,
+    int initialWindowCount,
+  ) {
+    final window = eligible.sublist(state.k);
+    final baseCost = systemCost + _cardCost(state.summary);
+    var total = baseCost + _estimator.estimateMessages(window);
+    var messages = window;
+
+    if (total > budget) {
+      final packed = packTailWithinBudget(
+        window,
+        budget: budget,
+        estimator: _estimator,
+        baseCost: baseCost,
+        minKeep: minKeep,
+      ).truncateOversizeTail(
+          budget: budget, estimator: _estimator, baseCost: baseCost);
+      messages = packed.kept;
+      total = packed.used;
+      state.k += packed.evicted.length;
     }
 
     return AssembledContext(
-      messages: List.unmodifiable(pack.kept),
+      messages: List.unmodifiable(messages),
       summaryCard: _card(state.summary),
-      estimatedCost: pack.used,
+      estimatedCost: total,
       budget: budget,
-      evictedCount: pack.evicted.length,
+      evictedCount: initialWindowCount - messages.length,
+      costBefore: costBefore,
+      triggerLine: triggerLine,
+      compactionRounds: 0,
+      summaryFailed: false,
+      temporaryOmitted: 0,
     );
+  }
+
+  /// 摘要输入 + 用户指令 + 包装开销（与 `input_guard.dart:61-64` 同一公式）。
+  int _summaryRequestCost(String previousSummary, List<ChatMessage> batch) {
+    final prompt = buildSummaryPrompt(
+      previousSummary: previousSummary,
+      dropped: batch
+          .map((m) => (role: m.role.name, content: m.content))
+          .toList(),
+    );
+    return _estimator.estimateText(prompt) +
+        _estimator.estimateText(_summaryAskUser) +
+        _singleShotOverhead;
+  }
+
+  bool _summaryFits(String previousSummary, List<ChatMessage> batch) =>
+      _summaryRequestCost(previousSummary, batch) <= summaryInputBudget;
+
+  /// 按摘要通道预算分批滚动摘要。全部成功才返回最终摘要；任一批失败/空 → null。
+  ///
+  /// 单条消息自身超预算时把它的 content 按预算切片（同 role），不丢内容。
+  Future<String?> _summarizeInBatches(
+      String previousSummary, List<ChatMessage> evicted) async {
+    final summarizer = _summarizer;
+    if (summarizer == null || evicted.isEmpty) return previousSummary;
+
+    var working = previousSummary;
+    final pending = List<ChatMessage>.of(evicted);
+
+    while (pending.isNotEmpty) {
+      var n = 0;
+      while (n < pending.length &&
+          _summaryFits(working, pending.sublist(0, n + 1))) {
+        n++;
+      }
+
+      List<ChatMessage> batch;
+      if (n > 0) {
+        batch = pending.sublist(0, n);
+        pending.removeRange(0, n);
+      } else {
+        // 单条消息装不进一批：按预算切片（同 role），不截断丢内容。
+        final first = pending.first;
+        final cut = _largestFittingPrefix(first, working);
+        if (cut <= 0) return null;
+        batch = [
+          ChatMessage(
+            role: first.role,
+            content: String.fromCharCodes(first.content.runes.take(cut)),
+            round: first.round,
+          )
+        ];
+        final rest = String.fromCharCodes(first.content.runes.skip(cut));
+        if (rest.isEmpty) {
+          pending.removeAt(0);
+        } else {
+          pending[0] = ChatMessage(
+            role: first.role,
+            content: rest,
+            round: first.round,
+          );
+        }
+      }
+
+      final String out;
+      try {
+        out = await summarizer.summarize(working, batch);
+      } catch (_) {
+        // 任何一批失败：整体作废（working summary 丢弃，不写 state）。
+        return null;
+      }
+      if (out.trim().isEmpty) return null;
+      working = _capSummary(out);
+    }
+
+    return working;
+  }
+
+  /// 一条消息的 content 至多取多少个 rune 能放进一个摘要批次（≤0 = 装不下）。
+  int _largestFittingPrefix(ChatMessage message, String previousSummary) {
+    final runes = message.content.runes.toList();
+    if (runes.isEmpty) return 0;
+    var lo = 0;
+    var hi = runes.length;
+    while (lo < hi) {
+      final mid = (lo + hi + 1) ~/ 2;
+      final candidate = ChatMessage(
+        role: message.role,
+        content: String.fromCharCodes(runes.sublist(0, mid)),
+        round: message.round,
+      );
+      if (_summaryFits(previousSummary, [candidate])) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return lo;
   }
 
   /// 溢出自愈装箱：从 [keep] 条起硬收缩，**仍超预算则继续减条，保底 1 条**。
@@ -302,7 +588,8 @@ abstract class BaseContextPolicy implements ContextPolicy {
       if (baseCost + estimator.estimateMessages(kept) <= budget) break;
       effective--;
     }
-    return packKeepLast(window, keep: effective, estimator: estimator);
+    return packKeepLast(window,
+        keep: effective, estimator: estimator, baseCost: baseCost);
   }
 
   static String? _card(String summary) =>
