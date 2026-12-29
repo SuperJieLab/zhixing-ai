@@ -408,6 +408,29 @@ void main() {
           est.estimateText('s' * 100) + est.estimateMessages(ctx.messages));
     });
 
+    test('溢出自愈含摘要卡：estimatedCost == system + summaryCard + messages 三元重算', () async {
+      final e = _CharEstimator();
+      final policy = _TestPolicy(
+        estimator: e,
+        budget: 1000,
+        summarizer: _RecordingSummarizer(),
+        overflowKeep: 2,
+      );
+      state.summary = '摘要正文';
+      policy.handleOverflow(state);
+      final history = List.generate(4, (i) => _msg('m' * 20));
+
+      final ctx = await policy.assemble(history,
+          state: state, systemPrompt: 's' * 50);
+
+      expect(ctx.summaryCard, isNotNull);
+      final recomputed = e.estimateText('s' * 50) +
+          e.estimateText(ctx.summaryCard!) +
+          e.estimateMessages(ctx.messages);
+      expect(ctx.estimatedCost, recomputed);
+      expect(ctx.evictedCount, 2);
+    });
+
     test('超预算 + 摘要抛错：临时收缩到预算内，k/summary 不变，下一轮仍尝试', () async {
       final summarizer = _RecordingSummarizer()..throwError = Exception('boom');
       final policy = _policy(budget: 1000, summarizer: summarizer);
